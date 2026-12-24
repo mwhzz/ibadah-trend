@@ -307,5 +307,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   createApp({
     dbPath: process.env.DB_PATH || 'data/ibadah.db',
     trustProxy: process.env.TRUST_PROXY === '1',
-  }).listen(port, () => console.log(`ইবাদাহ ট্রেন্ড চালু: http://localhost:${port}`));
+  }).listen(port, () => console.log(`Better One চালু: http://localhost:${port}`));
 }

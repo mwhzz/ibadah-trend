@@ -145,7 +145,7 @@ function wireRank() {
 function home() {
   main.innerHTML = `
     <section class="hero">
-      <h1 class="wordmark"><span>ইবাদাহ</span> <span>ট্রেন্ড</span>${lantern()}</h1>
+      <h1 class="wordmark"><span>Better</span> ${lantern()}<span>One</span></h1>
       <a class="btn" href="${state.user ? '#/today' : '#/join'}">${state.user ? 'আজকের হিসাব লিখুন' : 'কমিউনিটিতে যোগ দিন'}</a>
       <p class="lead">প্রতিদিনের নামাজ, রোজা, দান আর সৎ কাজের হিসাব রাখুন। প্রতিটি আমলে পয়েন্ট জমবে, আর সেই পয়েন্টে সাজানো হবে সবার র‍্যাঙ্কিং।</p>
     </section>
@@ -349,7 +349,7 @@ function today() {
 
 /* ---------- রাউটার ---------- */
 const PAGES = {
-  '#/': [home, 'ইবাদাহ ট্রেন্ড'],
+  '#/': [home, 'Better One'],
   '#/join': [join, 'যোগ দিন', 'guest'],
   '#/login': [login, 'লগইন', 'guest'],
   '#/rank': [rankPage, 'র‍্যাঙ্কিং'],
@@ -362,15 +362,15 @@ function render(first) {
   const [page, title, need] = PAGES[hash];
   if (need === 'user' && !state.user) return location.replace('#/login');
   if (need === 'guest' && state.user) return location.replace('#/today');
-  document.title = hash === '#/' ? title : `${title} | ইবাদাহ ট্রেন্ড`;
+  document.title = hash === '#/' ? title : `${title} | Better One`;
   const link = (to, label, cls = '') => `<a class="${cls}" href="${to}" ${to === hash ? 'aria-current="page"' : ''}>${label}</a>`;
   $('#nav').innerHTML = `<nav aria-label="প্রধান মেনু">
-    ${hash === '#/' ? '' : link('#/', 'ইবাদাহ ট্রেন্ড', 'brand')}
+    ${hash === '#/' ? '' : link('#/', 'Better One', 'brand')}
     ${state.user ? link('#/today', 'আজ', hash === '#/' ? '' : 'push') + link('#/rank', 'র‍্যাঙ্কিং') + link('#/profile', 'আমার তথ্য', hash === '#/' ? 'push' : '')
       : link('#/rank', 'র‍্যাঙ্কিং', hash === '#/' ? '' : 'push') + link('#/login', 'লগইন', hash === '#/' ? 'push' : '') + (hash === '#/' ? link('#/join', 'যোগ দিন') : '')}</nav>`;
   $('#foot').className = hash === '#/' ? 'dusk' : 'dusk slim';
-  $('#foot').innerHTML = `<p class="big" aria-hidden="true">ইবাদাহ</p>
-    <div class="row"><span>ইবাদাহ ট্রেন্ড</span><span>দিনের হিসাব ঢাকার সময় অনুযায়ী</span></div>`;
+  $('#foot').innerHTML = `<p class="big" aria-hidden="true">Better One</p>
+    <div class="row"><span>Better One</span><span>দিনের হিসাব ঢাকার সময় অনুযায়ী</span></div>`;
   page();
   if (first !== true) {
     scrollTo({ top: 0, behavior: 'instant' });
