@@ -38,7 +38,28 @@ export function openDb(path) {
       PRIMARY KEY (user_id, date, key)
     ) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS logs_date ON logs(date);
+    CREATE TABLE IF NOT EXISTS notices (
+      id INTEGER PRIMARY KEY,
+      body TEXT NOT NULL,
+      date TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS groups (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      code TEXT NOT NULL UNIQUE,
+      owner_id INTEGER NOT NULL REFERENCES users(id)
+    );
+    CREATE TABLE IF NOT EXISTS members (
+      group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      joined INTEGER NOT NULL,
+      PRIMARY KEY (group_id, user_id)
+    ) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS members_user ON members(user_id);
   `);
+  // আগের ডাটাবেসে কলামটি ছিল না
+  if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'admin'))
+    db.exec('ALTER TABLE users ADD COLUMN admin INTEGER NOT NULL DEFAULT 0');
   return db;
 }
 

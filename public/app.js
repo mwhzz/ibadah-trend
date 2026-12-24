@@ -6,7 +6,10 @@ const bn = (n) => new Intl.NumberFormat('bn-BD').format(n);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const fmtDate = (d, opt) => new Intl.DateTimeFormat('bn-BD', { timeZone: 'UTC', ...opt }).format(new Date(d));
 
-const state = { user: null, ibadah: [], districts: [], day: null, period: 'week', district: '' };
+const dhaka = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' });
+const state = {
+  today: () => dhaka.format(new Date()),
+  user: null, ibadah: [], districts: [], day: null, period: 'week', district: '' };
 const FULL_LIGHT = 10; // এত পয়েন্টে ফানুস পুরো জ্বলে
 
 async function api(method, path, body) {
@@ -82,6 +85,22 @@ function tickets(counts) {
 }
 
 /* ---------- র‍্যাঙ্কিং ---------- */
+const boardRow = (r, cls = '', tail = '') => `<li class="${r.place <= 3 && r.points ? 'top' : ''} ${r.me ? 'me' : ''} ${cls}">
+  <span class="place">${bn(r.place)}</span>
+  <span class="who"><span>${r.name ? esc(r.name) : 'নাম প্রকাশে অনিচ্ছুক'}${r.me ? ' (আপনি)' : ''}</span>${
+    r.district ? `<small>${esc(r.district)}</small>` : ''}${tail}</span>
+  <span class="pts">${bn(r.points)}<small>পয়েন্ট</small></span></li>`;
+const periodTabs = () => `<div class="tabs" role="group" aria-label="সময়সীমা">${PERIODS.map(
+  ([k, l]) => `<button data-period="${k}" aria-pressed="${k === state.period}">${l}</button>`).join('')}</div>`;
+function wireTabs(el, load) {
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-period]');
+    if (!b) return;
+    state.period = b.dataset.period;
+    el.querySelectorAll('[data-period]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    load();
+  });
+}
 const PERIODS = [['week', 'এই সপ্তাহ'], ['month', 'এই মাস'], ['all', 'সব সময়']];
 
 function rankSection(tag) {
@@ -89,9 +108,7 @@ function rankSection(tag) {
     <div class="intro"><${tag}>র‍্যাঙ্কিং</${tag}>
       <p>ভালো কাজে একে অন্যকে এগিয়ে নেওয়ার জন্য। সপ্তাহের হিসাব শুরু হয় শনিবার।</p>
       <div class="filters">
-        <div class="tabs" role="group" aria-label="সময়সীমা">${PERIODS.map(
-          ([k, l]) => `<button data-period="${k}" aria-pressed="${k === state.period}">${l}</button>`,
-        ).join('')}</div>
+        ${periodTabs()}
         <select aria-label="জেলা"><option value="">সব জেলা</option>${state.districts
           .map((d) => `<option ${d === state.district ? 'selected' : ''}>${d}</option>`)
           .join('')}</select>
@@ -111,14 +128,7 @@ async function loadRank() {
       return;
     }
     box.innerHTML = `<ol class="board">${rows
-      .map((r, i) => {
-        const cls = [r.place <= 3 && 'top', r.me && 'me', i === 50 && 'gap'].filter(Boolean).join(' ');
-        return `<li class="${cls}"><span class="place">${bn(r.place)}</span>
-          <span class="who"><span>${r.name ? esc(r.name) : 'নাম প্রকাশে অনিচ্ছুক'}${r.me ? ' (আপনি)' : ''}</span>${
-            r.district ? `<small>${esc(r.district)}</small>` : ''
-          }</span>
-          <span class="pts">${bn(r.points)}<small>পয়েন্ট</small></span></li>`;
-      })
+      .map((r, i) => boardRow(r, i === 50 ? 'gap' : ''))
       .join('')}</ol>`;
   } catch (e) {
     if (call === rankCall && box) box.innerHTML = `<div class="board empty">${esc(e.message)}</div>`;
@@ -127,13 +137,7 @@ async function loadRank() {
 
 function wireRank() {
   const el = $('#rank');
-  el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-period]');
-    if (!b) return;
-    state.period = b.dataset.period;
-    el.querySelectorAll('[data-period]').forEach((x) => x.setAttribute('aria-pressed', x === b));
-    loadRank();
-  });
+  wireTabs(el, loadRank);
   $('select', el).addEventListener('change', (e) => {
     state.district = e.target.value;
     loadRank();
@@ -203,7 +207,7 @@ function wireForm(form, submit) {
 const enter = ({ user }) => {
   state.user = user;
   state.day = null;
-  location.hash = '#/today';
+  location.hash = sessionStorage.invite ? '#/community' : '#/today';
 };
 
 function join() {
@@ -347,6 +351,118 @@ function today() {
   openDay().catch(fail);
 }
 
+/* ---------- কমিউনিটি ---------- */
+async function community() {
+  main.innerHTML = `<div class="commons"><h1>কমিউনিটি</h1><div class="hub" aria-busy="true"></div></div>`;
+  const hub = $('.hub');
+  let d;
+  try {
+    d = await api('GET', 'community');
+  } catch (e) {
+    hub.innerHTML = `<p class="sub">${esc(e.message)}</p>`;
+    return;
+  }
+  if (!hub.isConnected) return;
+  const c = d.challenge;
+  const left = Math.round((Date.parse(c.ends) - Date.parse(state.today())) / 864e5);
+  hub.innerHTML = `
+    <section class="challenge dusk">
+      <div><p>এই সপ্তাহের চ্যালেঞ্জ, ${left > 0 ? `আর ${bn(left)} দিন বাকি` : 'আজই শেষ দিন'}</p><h2>${esc(c.title)}</h2></div>
+      <div><div class="beads" role="img" aria-label="${bn(c.days)} দিনের মধ্যে ${bn(c.mine)} দিন হয়েছে">${Array.from(
+        { length: c.days }, (_, i) => `<i class="${i < c.mine ? 'lit' : ''}">${bn(i + 1)}</i>`).join('')}</div>
+      <p>${c.mine >= c.days ? 'মাশাআল্লাহ, আপনি এ সপ্তাহের চ্যালেঞ্জ পূর্ণ করেছেন।' : `আপনার হয়েছে ${bn(c.mine)} দিন। <a href="#/today">আজকের হিসাব লিখুন</a>`}</p>
+      <p>${c.active ? `${bn(c.active)} জন চেষ্টা করছেন, পূর্ণ করেছেন ${bn(c.done)} জন।` : 'এ সপ্তাহে এখনো কেউ শুরু করেননি।'}</p></div>
+    </section>
+    <section><h2>আমার গ্রুপ</h2>
+      <p class="sub">পরিবার, বন্ধু বা মহল্লার সবাইকে নিয়ে গ্রুপ করুন। গ্রুপের ভেতরে আলাদা র‍্যাঙ্কিং হবে।</p>
+      <div class="groups">${d.groups.map((g) => `<a class="ticket" href="#/group/${g.id}">
+        <span class="body"><span class="name">${esc(g.name)}</span><span>${bn(g.members)} জন সদস্য</span></span>
+        ${stub(bn(g.place), 'আপনার স্থান')}</a>`).join('')}</div>
+      <div class="pair">
+        <form id="code">${field('code', 'কোড দিয়ে যোগ দিন', `required maxlength="12" autocomplete="off" autocapitalize="characters" value="${esc(sessionStorage.invite ?? '')}"`)}
+          <p class="error" role="alert"></p><button class="btn solid" type="submit">গ্রুপে যোগ দিন</button></form>
+        <form id="new">${field('name', 'নতুন গ্রুপের নাম', 'required minlength="2" maxlength="40" autocomplete="off"')}
+          <p class="error" role="alert"></p><button class="btn" type="submit">গ্রুপ বানান</button></form>
+      </div></section>
+    <section class="notices"><h2>নোটিশ</h2>
+      ${state.user.admin ? `<form id="notice"><div class="field"><label for="f-body">নতুন নোটিশ</label>
+        <textarea id="f-body" name="body" rows="3" required maxlength="1000"></textarea></div>
+        <p class="error" role="alert"></p><button class="btn solid" type="submit">সবাইকে জানান</button></form>` : ''}
+      ${d.notices.map((n) => `<article><time datetime="${n.date}">${fmtDate(n.date, { day: 'numeric', month: 'long' })}</time><p>${esc(n.body)}</p>
+        ${state.user.admin ? `<button class="link" data-drop="${n.id}">মুছুন</button>` : ''}</article>`).join('') || '<p class="sub">এখনো কোনো নোটিশ নেই।</p>'}
+    </section>`;
+  hub.removeAttribute('aria-busy');
+  const open = ({ id }) => (location.hash = `#/group/${id}`);
+  wireForm($('#code'), async (f) => {
+    const g = await api('POST', 'groups/join', f);
+    sessionStorage.removeItem('invite');
+    open(g);
+  });
+  wireForm($('#new'), async (f) => open(await api('POST', 'groups', f)));
+  if (state.user.admin) {
+    wireForm($('#notice'), async (f) => {
+      await api('POST', 'notices', f);
+      community();
+    });
+    $('.notices').addEventListener('click', (e) => {
+      const id = Number(e.target.dataset.drop);
+      if (id && confirm('নোটিশটি মুছে ফেলবেন?')) api('DELETE', 'notices', { id }).then(community, (x) => toast(x.message));
+    });
+  }
+  if (sessionStorage.invite) $('#code').scrollIntoView({ block: 'center' });
+}
+
+async function group(id) {
+  main.innerHTML = `<section class="rank dusk" id="group"><div class="rank-in">
+    <div class="intro"><a href="#/community">সব গ্রুপ</a><h1></h1><div class="more"></div><div class="filters">${periodTabs()}</div></div>
+    <div class="list" aria-live="polite"></div></div></section>`;
+  const el = $('#group');
+  let call = 0;
+  let g;
+  const load = async () => {
+    const mine = ++call;
+    try {
+      const next = await api('GET', `group?id=${id}&period=${state.period}`);
+      if (mine !== call || !el.isConnected) return;
+      g = next;
+    } catch (e) {
+      if (mine === call && el.isConnected) $('.list', el).innerHTML = `<div class="board empty">${esc(e.message)}</div>`;
+      return;
+    }
+    $('h1', el).textContent = g.name;
+    $('.more', el).innerHTML = `<p>গ্রুপের কোড</p><p class="code">${g.code}</p>
+      <div class="acts"><button class="btn" data-act="share">আমন্ত্রণ পাঠান</button><button class="link" data-act="leave">গ্রুপ ছাড়ুন</button></div>`;
+    $('.list', el).innerHTML = `<ol class="board">${g.rows.map((r) =>
+      boardRow(r, '', r.id ? `<button class="link" data-kick="${r.id}">সরান</button>` : '')).join('')}</ol>`;
+  };
+  wireTabs(el, load);
+  el.addEventListener('click', async (e) => {
+    const { act, kick } = e.target.dataset;
+    try {
+      if (act === 'share') {
+        const url = `${location.origin}/#/invite/${g.code}`;
+        const text = `Better One-এ আমাদের "${g.name}" গ্রুপে যোগ দিন। কোড: ${g.code}`;
+        if (navigator.share) await navigator.share({ text, url }).catch(() => {});
+        else {
+          await navigator.clipboard.writeText(`${text}\n${url}`).catch(() => {
+            throw new Error('কপি করা যায়নি। কোডটি নিজে লিখে পাঠান।');
+          });
+          toast('আমন্ত্রণ কপি হয়েছে। এখন যেখানে খুশি পাঠান।');
+        }
+      } else if (act === 'leave' && confirm(`"${g.name}" গ্রুপ ছেড়ে যাবেন?`)) {
+        await api('DELETE', 'group/member', { group: g.id });
+        location.hash = '#/community';
+      } else if (kick && confirm('এই সদস্যকে গ্রুপ থেকে সরাবেন?')) {
+        await api('DELETE', 'group/member', { group: g.id, member: Number(kick) });
+        load();
+      }
+    } catch (x) {
+      toast(x.message);
+    }
+  });
+  load();
+}
+
 /* ---------- রাউটার ---------- */
 const PAGES = {
   '#/': [home, 'Better One'],
@@ -354,19 +470,26 @@ const PAGES = {
   '#/login': [login, 'লগইন', 'guest'],
   '#/rank': [rankPage, 'র‍্যাঙ্কিং'],
   '#/today': [today, 'আজকের আমল', 'user'],
+  '#/community': [community, 'কমিউনিটি', 'user'],
   '#/profile': [profile, 'আমার তথ্য', 'user'],
 };
 
 function render(first) {
-  const hash = PAGES[location.hash] ? location.hash : '#/';
-  const [page, title, need] = PAGES[hash];
+  const invite = /^#\/invite\/(\w{1,12})$/.exec(location.hash);
+  if (invite) {
+    sessionStorage.invite = invite[1].toUpperCase();
+    return location.replace(state.user ? '#/community' : '#/join');
+  }
+  const groupId = /^#\/group\/(\d+)$/.exec(location.hash)?.[1];
+  const hash = groupId ? '#/community' : PAGES[location.hash] ? location.hash : '#/';
+  const [page, title, need] = groupId ? [() => group(groupId), 'গ্রুপ', 'user'] : PAGES[hash];
   if (need === 'user' && !state.user) return location.replace('#/login');
   if (need === 'guest' && state.user) return location.replace('#/today');
   document.title = hash === '#/' ? title : `${title} | Better One`;
   const link = (to, label, cls = '') => `<a class="${cls}" href="${to}" ${to === hash ? 'aria-current="page"' : ''}>${label}</a>`;
   $('#nav').innerHTML = `<nav aria-label="প্রধান মেনু">
     ${hash === '#/' ? '' : link('#/', 'Better One', 'brand')}
-    ${state.user ? link('#/today', 'আজ', hash === '#/' ? '' : 'push') + link('#/rank', 'র‍্যাঙ্কিং') + link('#/profile', 'আমার তথ্য', hash === '#/' ? 'push' : '')
+    ${state.user ? link('#/today', 'আজ', hash === '#/' ? '' : 'push') + link('#/community', 'কমিউনিটি') + link('#/rank', 'র‍্যাঙ্কিং') + link('#/profile', 'প্রোফাইল', hash === '#/' ? 'push' : '')
       : link('#/rank', 'র‍্যাঙ্কিং', hash === '#/' ? '' : 'push') + link('#/login', 'লগইন', hash === '#/' ? 'push' : '') + (hash === '#/' ? link('#/join', 'যোগ দিন') : '')}</nav>`;
   $('#foot').className = hash === '#/' ? 'dusk' : 'dusk slim';
   $('#foot').innerHTML = `<p class="big" aria-hidden="true">Better One</p>

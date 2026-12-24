@@ -19,3 +19,15 @@ export const IBADAH = [
 
 // আজসহ কত দিন পেছনের হিসাব লেখা যাবে
 export const BACKFILL_DAYS = 7;
+
+// সাপ্তাহিক চ্যালেঞ্জ। প্রতি শনিবার তালিকার পরেরটা আসে, শেষ হলে আবার প্রথম থেকে।
+//   keys : দিনে এই সবগুলো আদায় হলে একটি দিন গোনা হবে
+//   days : সপ্তাহে কত দিন করতে হবে (সর্বোচ্চ ৭)
+export const CHALLENGES = [
+  { title: 'পাঁচ দিন পাঁচ ওয়াক্ত নামাজ', keys: ['fajr', 'zuhr', 'asr', 'maghrib', 'isha'], days: 5 },
+  { title: 'তিন রাত তাহাজ্জুদ', keys: ['tahajjud'], days: 3 },
+  { title: 'সাত দিনই ফজর', keys: ['fajr'], days: 7 },
+  { title: 'পাঁচ দিন অন্তত একটি সৎ কাজ', keys: ['sotkaj'], days: 5 },
+  { title: 'দুই দিন রোজা', keys: ['roja'], days: 2 },
+  { title: 'চার দিন দান', keys: ['dan'], days: 4 },
+];

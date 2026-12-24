@@ -1,10 +1,10 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { extname, join, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { openDb, hashPassword, checkPassword, normalizePhone } from './db.js';
-import { IBADAH, BACKFILL_DAYS } from './ibadah.js';
+import { IBADAH, BACKFILL_DAYS, CHALLENGES } from './ibadah.js';
 import { DISTRICTS } from './districts.js';
 
 const PUBLIC = join(fileURLToPath(new URL('.', import.meta.url)), 'public');
@@ -16,6 +16,9 @@ const TYPES = {
 };
 const SESSION_DAYS = 60;
 const DAY = 86_400_000;
+const MAX_GROUPS = 10;
+const MAX_MEMBERS = 200;
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // 0/O, 1/I/L বাদ
 const byKey = new Map(IBADAH.map((i) => [i.key, i]));
 
 class HttpError extends Error {
@@ -102,6 +105,30 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
       ON CONFLICT DO UPDATE SET count = excluded.count, points = excluded.points`),
     dropLog: db.prepare('DELETE FROM logs WHERE user_id = ? AND date = ? AND key = ?'),
     inYear: db.prepare('SELECT date FROM logs WHERE user_id = ? AND key = ? AND substr(date,1,4) = ? AND date <> ?'),
+    notices: db.prepare('SELECT id, body, date FROM notices ORDER BY id DESC LIMIT 20'),
+    addNotice: db.prepare('INSERT INTO notices (body, date) VALUES (?,?)'),
+    dropNotice: db.prepare('DELETE FROM notices WHERE id = ?'),
+    addGroup: db.prepare('INSERT INTO groups (name, code, owner_id) VALUES (?,?,?)'),
+    group: db.prepare('SELECT * FROM groups WHERE id = ?'),
+    groupByCode: db.prepare('SELECT * FROM groups WHERE code = ?'),
+    setOwner: db.prepare('UPDATE groups SET owner_id = ? WHERE id = ?'),
+    dropGroup: db.prepare('DELETE FROM groups WHERE id = ?'),
+    myGroups: db.prepare('SELECT g.* FROM members m JOIN groups g ON g.id = m.group_id WHERE m.user_id = ? ORDER BY m.joined, g.id'),
+    addMember: db.prepare('INSERT INTO members VALUES (?,?,?)'),
+    dropMember: db.prepare('DELETE FROM members WHERE group_id = ? AND user_id = ?'),
+    isMember: db.prepare('SELECT 1 FROM members WHERE group_id = ? AND user_id = ?'),
+    oldest: db.prepare('SELECT user_id FROM members WHERE group_id = ? ORDER BY joined, user_id LIMIT 1'),
+    size: db.prepare('SELECT COUNT(*) AS n FROM members WHERE group_id = ?'),
+    // পয়েন্ট শূন্য হলেও গ্রুপের সবাইকে দেখায়
+    groupRank: db.prepare(`SELECT u.id, u.name, u.district, u.hidden, COALESCE(SUM(l.points), 0) AS points,
+        RANK() OVER (ORDER BY COALESCE(SUM(l.points), 0) DESC) AS place
+      FROM members m JOIN users u ON u.id = m.user_id
+      LEFT JOIN logs l ON l.user_id = u.id AND l.date >= ?
+      WHERE m.group_id = ? GROUP BY u.id ORDER BY place, m.joined, u.id`),
+    challenge: db.prepare(`SELECT user_id, COUNT(*) AS days FROM (
+        SELECT user_id, date FROM logs WHERE date >= ?1 AND key IN (SELECT value FROM json_each(?2))
+        GROUP BY user_id, date HAVING COUNT(*) = json_array_length(?2))
+      GROUP BY user_id`),
     rank: db.prepare(`WITH t AS (
         SELECT u.id, u.name, u.district, u.hidden, SUM(l.points) AS points
         FROM logs l JOIN users u ON u.id = l.user_id
@@ -142,7 +169,7 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
     setCookie(req, res, token, SESSION_DAYS * 86_400);
   }
 
-  const publicUser = ({ name, phone, email, district, address, hidden }) => ({ name, phone, email, district, address, hidden: !!hidden });
+  const publicUser = ({ name, phone, email, district, address, hidden, admin }) => ({ name, phone, email, district, address, hidden: !!hidden, admin: !!admin });
 
   function checkDate(date) {
     const today = dhakaToday();
@@ -150,17 +177,64 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
     return allowed.includes(date) ? date : fail(400, 'শুধু গত ৭ দিনের হিসাব লেখা যায়।');
   }
 
+  // গোপন নাম শুধু নিজে দেখতে পায়
+  const publicRow = (r, user) => {
+    const secret = r.hidden && r.id !== user?.id;
+    return {
+      place: r.place,
+      points: r.points,
+      name: secret ? null : r.name,
+      district: secret ? null : r.district,
+      me: r.id === user?.id,
+    };
+  };
+
+  const needAdmin = (req) => {
+    const user = needUser(req);
+    return user.admin ? user : fail(403, 'শুধু অ্যাডমিন এটি করতে পারেন।');
+  };
+
+  // সদস্য না হলে গ্রুপটি আছে কি না তাও জানানো হয় না
+  function needGroup(user, id) {
+    const group = Number.isInteger(id) && sql.isMember.get(id, user.id) && sql.group.get(id);
+    return group || fail(404, 'এই গ্রুপে আপনি নেই।');
+  }
+
+  function joinGroup(user, groupId) {
+    if (sql.myGroups.all(user.id).length >= MAX_GROUPS) fail(409, 'একজন সর্বোচ্চ ১০টি গ্রুপে থাকতে পারেন।');
+    if (sql.size.get(groupId).n >= MAX_MEMBERS) fail(409, 'গ্রুপটিতে আর জায়গা নেই।');
+    sql.addMember.run(groupId, user.id, Date.now());
+  }
+
+  // মালিক চলে গেলে সবচেয়ে পুরোনো সদস্য মালিক হয়; কেউ না থাকলে গ্রুপ মুছে যায়
+  function leaveGroup(group, userId) {
+    sql.dropMember.run(group.id, userId);
+    if (group.owner_id !== userId) return;
+    const next = sql.oldest.get(group.id);
+    if (next) sql.setOwner.run(next.user_id, group.id);
+    else sql.dropGroup.run(group.id);
+  }
+
+  function challengeFor(user) {
+    const start = periodStart('week');
+    const week = Math.floor(Date.parse(start) / DAY / 7);
+    const { title, keys, days } = CHALLENGES[week % CHALLENGES.length];
+    const all = sql.challenge.all(start, JSON.stringify(keys));
+    return {
+      title,
+      days,
+      mine: Math.min(days, all.find((r) => r.user_id === user.id)?.days ?? 0),
+      done: all.filter((r) => r.days >= days).length,
+      active: all.length,
+      ends: addDays(start, 6),
+    };
+  }
+
   function rankFor(user, period, district = '') {
     const rows = sql.rank.all(periodStart(period), district, user?.id ?? -1);
     return {
       total: rows[0]?.total ?? 0,
-      rows: rows.map((r) => ({
-        place: r.place,
-        points: r.points,
-        name: r.hidden && r.id !== user?.id ? null : r.name,
-        district: r.hidden && r.id !== user?.id ? null : r.district,
-        me: r.id === user?.id,
-      })),
+      rows: rows.map((r) => publicRow(r, user)),
     };
   }
 
@@ -230,13 +304,14 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
       const user = needUser(req);
       const p = readProfile(await readBody(req));
       sql.updateUser.run(p.name, p.email, p.district, p.address, p.hidden, user.id);
-      return { user: publicUser({ ...p, phone: user.phone }) };
+      return { user: publicUser({ ...p, phone: user.phone, admin: user.admin }) };
     },
     'DELETE /api/me': async (req, res) => {
       const user = needUser(req);
       const { password } = await readBody(req);
       limit(`phone:${user.phone}`, 10);
       if (typeof password !== 'string' || !(await checkPassword(password, user.pass))) fail(403, 'পাসওয়ার্ড মিলছে না।');
+      for (const group of sql.myGroups.all(user.id)) leaveGroup(group, user.id);
       sql.deleteUser.run(user.id);
       setCookie(req, res, '', 0);
       return {};
@@ -253,6 +328,77 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
       if (count) sql.setLog.run(user.id, date, key, count, count * item.points);
       else sql.dropLog.run(user.id, date, key);
       return dayState(user, date);
+    },
+    'GET /api/community': (req) => {
+      const user = needUser(req);
+      return {
+        challenge: challengeFor(user),
+        notices: sql.notices.all(),
+        groups: sql.myGroups.all(user.id).map((g) => {
+          const rows = sql.groupRank.all(periodStart('week'), g.id);
+          return { id: g.id, name: g.name, members: rows.length, place: rows.find((r) => r.id === user.id).place };
+        }),
+      };
+    },
+    'POST /api/notices': async (req) => {
+      needAdmin(req);
+      const { body } = await readBody(req);
+      const clean = typeof body === 'string' ? body.trim() : '';
+      if (!clean) fail(400, 'নোটিশ লিখুন।');
+      if (clean.length > 1000) fail(400, 'নোটিশ ১০০০ অক্ষরের মধ্যে লিখুন।');
+      sql.addNotice.run(clean, dhakaToday());
+      return {};
+    },
+    'DELETE /api/notices': async (req) => {
+      needAdmin(req);
+      const { id } = await readBody(req);
+      if (!Number.isInteger(id)) fail(400, 'নোটিশটি পাওয়া যায়নি।');
+      sql.dropNotice.run(id);
+      return {};
+    },
+    'POST /api/groups': async (req) => {
+      const user = needUser(req);
+      const name = text((await readBody(req)).name, 'গ্রুপের নাম', 2, 40);
+      if (sql.myGroups.all(user.id).length >= MAX_GROUPS) fail(409, 'একজন সর্বোচ্চ ১০টি গ্রুপে থাকতে পারেন।');
+      limit(`group:${user.id}`, 20);
+      let code;
+      do code = Array.from({ length: 6 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');
+      while (sql.groupByCode.get(code));
+      const id = Number(sql.addGroup.run(name, code, user.id).lastInsertRowid);
+      joinGroup(user, id);
+      return { id };
+    },
+    'POST /api/groups/join': async (req) => {
+      const user = needUser(req);
+      const { code } = await readBody(req);
+      limit(`code:${user.id}`, 20);
+      const group = sql.groupByCode.get(String(code ?? '').trim().toUpperCase());
+      if (!group) fail(404, 'এই কোডে কোনো গ্রুপ নেই। কোডটি আবার মিলিয়ে দেখুন।');
+      if (!sql.isMember.get(group.id, user.id)) joinGroup(user, group.id);
+      return { id: group.id };
+    },
+    'GET /api/group': (req, res, q) => {
+      const user = needUser(req);
+      const group = needGroup(user, Number(q.get('id')));
+      const owner = group.owner_id === user.id;
+      const rows = sql.groupRank.all(periodStart(q.get('period') || 'week'), group.id);
+      return {
+        id: group.id,
+        name: group.name,
+        code: group.code,
+        owner,
+        rows: rows.map((r) => ({ ...publicRow(r, user), ...(owner && r.id !== user.id && { id: r.id }) })),
+      };
+    },
+    // member না দিলে নিজে বেরিয়ে যাওয়া; অন্যকে শুধু মালিক সরাতে পারে
+    'DELETE /api/group/member': async (req) => {
+      const user = needUser(req);
+      const { group: groupId, member = user.id } = await readBody(req);
+      const group = needGroup(user, groupId);
+      if (!Number.isInteger(member)) fail(400, 'সদস্যকে পাওয়া যায়নি।');
+      if (member !== user.id && group.owner_id !== user.id) fail(403, 'শুধু গ্রুপের মালিক সদস্য সরাতে পারেন।');
+      leaveGroup(group, member);
+      return {};
     },
     'GET /api/rank': (req, res, q) => rankFor(userOf(req), q.get('period') || 'week', q.get('district') || ''),
   };

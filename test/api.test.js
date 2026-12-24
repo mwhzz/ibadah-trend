@@ -1,15 +1,26 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp, dhakaToday, addDays } from '../server.js';
-import { normalizePhone } from '../db.js';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { normalizePhone, openDb } from '../db.js';
+import { CHALLENGES } from '../ibadah.js';
 
-let app, base;
+let app, base, dir, dbPath;
 before(async () => {
-  app = createApp();
+  dir = mkdtempSync(join(tmpdir(), 'better-one-'));
+  dbPath = join(dir, 'test.db');
+  app = createApp({ dbPath });
   await new Promise((r) => app.listen(0, r));
   base = `http://localhost:${app.address().port}`;
 });
-after(() => app.close());
+after(async () => {
+  app.closeAllConnections();
+  await new Promise((r) => app.close(r));
+  rmSync(dir, { recursive: true, force: true });
+});
 
 function client() {
   let cookie = '';
@@ -87,4 +98,72 @@ test('লগইন, লগআউট ও অ্যাকাউন্ট মোছ
 test('public ফোল্ডারের বাইরের ফাইল দেয় না', async () => {
   for (const p of ['/..%2fserver.js', '/%2e%2e/db.js', '/..%5cserver.js'])
     assert.equal((await fetch(base + p)).status, 404);
+});
+
+test('গ্রুপ: কোডে যোগ, গোপনীয়তা, সরানো ও মালিকানা', async () => {
+  const [a, b, c] = [client(), client(), client()];
+  await a('POST', '/api/join', person(5));
+  await b('POST', '/api/join', person(6, { hidden: true }));
+  await c('POST', '/api/join', person(7));
+  const { id } = (await a('POST', '/api/groups', { name: 'পরিবার' })).data;
+  const get = (who) => who('GET', '/api/group?id=' + id);
+  const { code } = (await get(a)).data;
+  assert.equal((await get(b)).status, 404, 'বাইরের কেউ দেখতে পায় না');
+  assert.equal((await b('POST', '/api/groups/join', { code: 'XXXXXX' })).status, 404);
+  assert.equal((await b('POST', '/api/groups/join', { code: ` ${code.toLowerCase()} ` })).data.id, id);
+  await b('POST', '/api/groups/join', { code });
+  await c('POST', '/api/groups/join', { code });
+  await b('PUT', '/api/day', { date: dhakaToday(), key: 'tahajjud', count: 1 });
+
+  const seen = (await get(a)).data.rows;
+  assert.deepEqual(seen.map((r) => [r.place, r.points, r.name]), [[1, 5, null], [2, 0, 'সদস্য 5'], [2, 0, 'সদস্য 7']]);
+  assert.ok((await get(b)).data.rows.every((r) => !('id' in r)), 'শুধু মালিক আইডি পায়');
+  const drop = (who, member) => who('DELETE', '/api/group/member', { group: id, member });
+  assert.equal((await drop(c, seen[0].id)).status, 403);
+  assert.equal((await drop(a, seen[0].id)).status, 200);
+  assert.equal((await get(b)).status, 404);
+  assert.equal((await a('DELETE', '/api/me', { password: 'secret-pass' })).status, 200);
+  assert.equal((await get(c)).data.owner, true, 'মালিক চলে গেলে পরের জন মালিক');
+  assert.equal((await drop(c)).status, 200);
+  assert.equal((await b('POST', '/api/groups/join', { code })).status, 404, 'খালি গ্রুপ মুছে যায়');
+});
+
+test('নোটিশ শুধু অ্যাডমিন লিখতে ও মুছতে পারে', async () => {
+  const c = client();
+  await c('POST', '/api/join', person(8));
+  assert.equal((await client()('GET', '/api/community')).status, 401);
+  assert.equal((await c('POST', '/api/notices', { body: 'হ্যালো' })).status, 403);
+  assert.equal((await c('PUT', '/api/me', person(8, { admin: true }))).data.user.admin, false);
+  const db = new DatabaseSync(dbPath);
+  db.exec("UPDATE users SET admin = 1 WHERE phone = '01712345678'");
+  db.close();
+  assert.equal((await c('POST', '/api/notices', { body: 'হ্যালো' })).status, 200);
+  const [n] = (await c('GET', '/api/community')).data.notices;
+  assert.equal(n.body, 'হ্যালো');
+  await c('DELETE', '/api/notices', { id: n.id });
+  assert.equal((await c('GET', '/api/community')).data.notices.length, 0);
+});
+
+test('চ্যালেঞ্জে দিন গোনা হয় সবগুলো আদায় হলে', async () => {
+  const c = client();
+  await c('POST', '/api/join', person(9));
+  const get = async () => (await c('GET', '/api/community')).data.challenge;
+  const { title, mine } = await get();
+  assert.equal(mine, 0);
+  const { keys } = CHALLENGES.find((x) => x.title === title);
+  for (const [i, key] of keys.entries()) {
+    assert.equal((await get()).mine, 0, `${i}টি আদায়ে দিন পূর্ণ নয়`);
+    await c('PUT', '/api/day', { date: dhakaToday(), key, count: 1 });
+  }
+  assert.equal((await get()).mine, 1);
+});
+
+test('পুরোনো ডাটাবেসে admin কলাম যোগ হয়', () => {
+  const path = join(dir, 'old.db');
+  const old = openDb(path);
+  old.exec('ALTER TABLE users DROP COLUMN admin');
+  old.close();
+  const db = openDb(path);
+  assert.ok(db.prepare('PRAGMA table_info(users)').all().some((x) => x.name === 'admin'));
+  db.close();
 });
