@@ -37,7 +37,7 @@ function client() {
 }
 const person = (n, extra) => ({
   name: `সদস্য ${n}`, phone: `0171234567${n}`, email: `u${n}@example.com`,
-  district: 'ঢাকা', address: 'মিরপুর ১০', password: 'secret-pass', ...extra,
+  district: 'ঢাকা', address: 'মিরপুর ১০', password: 'secret-pass', gender: 'male', ...extra,
 });
 
 test('ফোন নম্বর এক রূপে আসে', () => {
@@ -83,14 +83,15 @@ test('সীমার বাইরের হিসাব নেয় না', a
   if (other) assert.equal(await put({ date: other, key: 'hajj', count: 1 }), 409);
 });
 
-test('নাম, ফোন আর পাসওয়ার্ড দিলেই যোগ দেওয়া যায়', async () => {
+test('নাম, জেন্ডার, ফোন আর পাসওয়ার্ড দিলেই যোগ দেওয়া যায়', async () => {
   const c = client();
-  const joined = await c('POST', '/api/join', { name: 'সহজ', phone: '01812345678', password: 'secret-pass' });
+  assert.equal((await c('POST', '/api/join', person(0, { gender: '' }))).status, 400, 'জেন্ডার লাগবে');
+  const joined = await c('POST', '/api/join', { name: 'সহজ', phone: '01812345678', password: 'secret-pass', gender: 'female' });
   assert.equal(joined.status, 200);
   assert.equal(joined.data.user.district, '');
-  assert.equal((await c('PUT', '/api/me', { name: 'সহজ', email: 'ভুল' })).status, 400);
-  assert.equal((await c('PUT', '/api/me', { name: 'সহজ', district: 'নেই' })).status, 400);
-  assert.equal((await c('PUT', '/api/me', { name: 'সহজ', district: 'ঢাকা' })).data.user.district, 'ঢাকা');
+  assert.equal((await c('PUT', '/api/me', { name: 'সহজ', gender: 'female', email: 'ভুল' })).status, 400);
+  assert.equal((await c('PUT', '/api/me', { name: 'সহজ', gender: 'female', district: 'নেই' })).status, 400);
+  assert.equal((await c('PUT', '/api/me', { name: 'সহজ', gender: 'female', district: 'ঢাকা' })).data.user.district, 'ঢাকা');
 });
 
 test('ফাইল সংকুচিত হয়ে যায়, না বদলালে আবার যায় না', async () => {
@@ -103,7 +104,7 @@ test('ফাইল সংকুচিত হয়ে যায়, না ব�
 
 test('জামাতে বেশি পয়েন্ট, যিকিরে লক্ষ্য পূর্ণ হলে পয়েন্ট', async () => {
   const c = client();
-  await c('POST', '/api/join', { name: 'জামাত', phone: '01912345678', password: 'secret-pass' });
+  await c('POST', '/api/join', { name: 'জামাত', phone: '01912345678', password: 'secret-pass', gender: 'female' });
   const date = dhakaToday();
   const put = async (key, count) => (await c('PUT', '/api/day', { date, key, count })).data.points;
   assert.equal(await put('fajr', 1), 1);
@@ -212,12 +213,14 @@ test('চ্যালেঞ্জে দিন গোনা হয় সবগ�
   assert.equal((await get()).mine, 1);
 });
 
-test('পুরোনো ডাটাবেসে admin কলাম যোগ হয়', () => {
+test('পুরোনো ডাটাবেসে admin ও gender কলাম যোগ হয়', () => {
   const path = join(dir, 'old.db');
   const old = openDb(path);
   old.exec('ALTER TABLE users DROP COLUMN admin');
+  old.exec('ALTER TABLE users DROP COLUMN gender');
   old.close();
   const db = openDb(path);
-  assert.ok(db.prepare('PRAGMA table_info(users)').all().some((x) => x.name === 'admin'));
+  const names = db.prepare('PRAGMA table_info(users)').all().map((x) => x.name);
+  assert.ok(names.includes('admin') && names.includes('gender'));
   db.close();
 });

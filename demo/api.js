@@ -4,7 +4,7 @@ import { pointsFor } from './points.js';
 
 const DAY = 86_400_000;
 const KEY = 'better-one-demo';
-const USER = { name: 'ডেমো সদস্য', phone: '', email: '', district: '', address: '', hidden: false, admin: false };
+const USER = { name: 'ডেমো সদস্য', gender: '', phone: '', email: '', district: '', address: '', hidden: false, admin: false };
 const dhaka = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' });
 const addDays = (date, n) => new Date(Date.parse(date) + n * DAY).toISOString().slice(0, 10);
 const fail = (message) => {

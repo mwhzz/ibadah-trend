@@ -61,9 +61,10 @@ export function openDb(path) {
       image BLOB NOT NULL
     );
   `);
-  // আগের ডাটাবেসে কলামটি ছিল না
-  if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'admin'))
-    db.exec('ALTER TABLE users ADD COLUMN admin INTEGER NOT NULL DEFAULT 0');
+  // আগের ডাটাবেসে কলাম দুটি ছিল না
+  const columns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!columns.includes('admin')) db.exec('ALTER TABLE users ADD COLUMN admin INTEGER NOT NULL DEFAULT 0');
+  if (!columns.includes('gender')) db.exec("ALTER TABLE users ADD COLUMN gender TEXT NOT NULL DEFAULT ''");
   return db;
 }
 

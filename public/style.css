@@ -257,6 +257,14 @@ form { display: grid; gap: 1.1rem; max-width: 40rem; margin-top: 1rem; }
 input, .field select, textarea { width: 100%; min-height: 2.9rem; border: 1px solid #a9b8b7; border-radius: .75rem; background: #fff; padding: .5rem .75rem .35rem; }
 input[readonly] { background: none; border-style: dashed; }
 .field small, .check small { color: var(--mute); font-size: 1rem; }
+.pick { border: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.pick legend { font-weight: 700; padding: 0; margin-bottom: .3rem; }
+.pick label { position: relative; cursor: pointer; }
+.pick input { position: absolute; inset: 0; opacity: 0; min-height: 0; height: 100%; cursor: pointer; }
+.pick span { display: block; text-align: center; background: var(--soft); border-radius: .75rem; padding: .7rem 1rem .5rem; transition: background .15s; }
+.pick label:hover span { background: #d5e1df; }
+.pick input:checked + span { background: var(--navy); color: #fff; font-weight: 700; }
+.pick input:focus-visible + span { outline: 3px solid var(--coral); outline-offset: 2px; }
 .check { display: flex; gap: .7rem; align-items: start; }
 .check input { width: 1.4rem; height: 1.4rem; min-height: 0; margin-top: .1rem; accent-color: var(--navy); flex: none; }
 .check small { display: block; }

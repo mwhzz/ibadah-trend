@@ -29,7 +29,7 @@ test('demo matches the server for one user', async (t) => {
   };
   const plain = (v) => JSON.parse(JSON.stringify(v, (k, x) => (k === 'name' || k === 'district' ? undefined : x)));
 
-  await real('POST', '/api/join', { name: 'Test', phone: '01712345678', email: 'a@b.co', district: 'ঢাকা', address: 'xx', password: 'password1' });
+  await real('POST', '/api/join', { name: 'Test', phone: '01712345678', email: 'a@b.co', district: 'ঢাকা', address: 'xx', password: 'password1', gender: 'male' });
   const now = dhakaToday();
   const steps = [
     [now, 'fajr', 1], [now, 'fajr', 2], [now, 'fajr', 3], [now, 'fajr', 4], [now, 'quran', 9], [now, 'study', 45], [now, 'excuse', 1], [now, 'asr_sunnah', 1], [now, 'durud', 99], [now, 'durud', 100], [now, 'sotkaj', 5], [now, 'sotkaj', 6], [now, 'nope', 1], [addDays(now, -3), 'tahajjud', 1],

@@ -60,7 +60,7 @@ function text(value, label, min, max) {
   return v;
 }
 
-// নাম ছাড়া বাকিগুলো ঐচ্ছিক, পরে প্রোফাইল থেকে দেওয়া যায়
+// নাম ও জেন্ডার ছাড়া বাকিগুলো ঐচ্ছিক, পরে প্রোফাইল থেকে দেওয়া যায়
 function readProfile(b) {
   const name = text(b.name, 'আপনার নাম', 2, 60);
   const email = text(b.email, 'ইমেইল', 0, 120).toLowerCase();
@@ -68,7 +68,8 @@ function readProfile(b) {
   const district = b.district || '';
   if (district && !DISTRICTS.includes(district)) fail(400, 'তালিকা থেকে জেলা বেছে নিন।');
   const address = text(b.address, 'ঠিকানা', 0, 200);
-  return { name, email, district, address, hidden: b.hidden ? 1 : 0 };
+  if (b.gender !== 'male' && b.gender !== 'female') fail(400, 'পুরুষ না নারী, বেছে নিন।');
+  return { name, gender: b.gender, email, district, address, hidden: b.hidden ? 1 : 0 };
 }
 
 const readPhone = (raw) => normalizePhone(raw) ?? fail(400, 'ফোন নম্বরটি ঠিক নেই। যেমন: 01712345678');
@@ -102,9 +103,9 @@ async function readBody(req, limit = 10_000) {
 export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
   const db = openDb(dbPath);
   const sql = {
-    addUser: db.prepare('INSERT INTO users (name, phone, email, district, address, hidden, pass) VALUES (?,?,?,?,?,?,?)'),
+    addUser: db.prepare('INSERT INTO users (name, phone, email, district, address, hidden, gender, pass) VALUES (?,?,?,?,?,?,?,?)'),
     userByPhone: db.prepare('SELECT * FROM users WHERE phone = ?'),
-    updateUser: db.prepare('UPDATE users SET name=?, email=?, district=?, address=?, hidden=? WHERE id=?'),
+    updateUser: db.prepare('UPDATE users SET name=?, email=?, district=?, address=?, hidden=?, gender=? WHERE id=?'),
     deleteUser: db.prepare('DELETE FROM users WHERE id = ?'),
     addSession: db.prepare('INSERT INTO sessions VALUES (?,?,?)'),
     dropSession: db.prepare('DELETE FROM sessions WHERE token = ?'),
@@ -185,7 +186,7 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
     setCookie(req, res, token, SESSION_DAYS * 86_400);
   }
 
-  const publicUser = ({ name, phone, email, district, address, hidden, admin }) => ({ name, phone, email, district, address, hidden: !!hidden, admin: !!admin });
+  const publicUser = ({ name, gender, phone, email, district, address, hidden, admin }) => ({ name, gender, phone, email, district, address, hidden: !!hidden, admin: !!admin });
 
   const canEdit = (date) => Array.from({ length: BACKFILL_DAYS }, (_, i) => addDays(dhakaToday(), -i)).includes(date);
   const checkDate = (date) => (canEdit(date) ? date : fail(400, 'শুধু গত ৭ দিনের হিসাব লেখা যায়।'));
@@ -286,7 +287,7 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
       const pass = await hashPassword(password);
       let id;
       try {
-        id = sql.addUser.run(p.name, phone, p.email, p.district, p.address, p.hidden, pass).lastInsertRowid;
+        id = sql.addUser.run(p.name, phone, p.email, p.district, p.address, p.hidden, p.gender, pass).lastInsertRowid;
       } catch (e) {
         if (/UNIQUE/.test(e.message)) fail(409, taken);
         throw e;
@@ -315,7 +316,7 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
     'PUT /api/me': async (req) => {
       const user = needUser(req);
       const p = readProfile(await readBody(req));
-      sql.updateUser.run(p.name, p.email, p.district, p.address, p.hidden, user.id);
+      sql.updateUser.run(p.name, p.email, p.district, p.address, p.hidden, p.gender, user.id);
       return { user: publicUser({ ...p, phone: user.phone, admin: user.admin }) };
     },
     'DELETE /api/me': async (req, res) => {
