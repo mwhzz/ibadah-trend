@@ -53,7 +53,7 @@ body:has(.hero) { min-height: 100svh; }
 body:has(.hero) #foot { display: none; }
 main:has(> .hero) { display: grid; }
 /* পুরোটা এক স্ক্রিনে: নামের অংশটি বাকি জায়গা নেয়, তাই স্ক্রল লাগে না */
-.hero { --sky-h: clamp(5rem, min(17vw, 19svh), 12rem); position: relative; isolation: isolate; display: flex; flex-direction: column; padding: 0 var(--gap) calc(var(--sky-h) + .8rem); }
+.hero { --sky-h: clamp(5rem, min(17vw, 19svh), 12rem); position: relative; isolation: isolate; display: flex; flex-direction: column; padding: 0 var(--gap) calc(var(--sky-h) + 1.6rem); }
 .hero::before { content: ''; position: absolute; inset: -4rem 0 0; z-index: -2; animation: twinkle 5s ease-in-out infinite alternate; background:
   radial-gradient(circle at 32% 21%, #ffe9cf 0 0.8px, #0000 2px),
   radial-gradient(circle at 94% 27%, #ffe9cf 0 1px, #0000 2px),
@@ -95,19 +95,7 @@ main:has(> .hero) { display: grid; }
 @keyframes sway { 0%, 100% { rotate: -1.6deg; } 50% { rotate: 1.6deg; } }
 .hero .btn { width: min(100%, 22rem); min-height: 3.6rem; font-size: 1.25rem; margin-top: 1rem; background: var(--cream); border-color: var(--cream); color: var(--red); font-weight: 600; box-shadow: 0 .8rem 2.4rem #21060f66; }
 .hero .btn:hover { background: #ffd9a8; border-color: #ffd9a8; }
-.start { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 1rem clamp(2rem, 6vw, 6rem); width: min(100%, 66rem); margin: 1rem auto 0; }
-.start > * { animation: rise .8s .15s cubic-bezier(.2, .8, .3, 1) backwards; }
-.start > .mini { animation-delay: .3s; }
-.mini { background: #21060fd9; border-radius: 1.2rem; padding: .8rem 1.3rem .5rem; }
-.mini header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
-.mini h2 { font: 1.25rem/1.5 var(--serif); }
-.mini header a { text-underline-offset: .25em; padding: .3rem 0; }
-.mini .board { background: none; padding: 0; border-radius: 0; }
-.mini .board li { grid-template-columns: 1.6rem minmax(0, 1fr) auto; gap: .8rem; padding: .35rem 0; }
-.mini .board li .place, .mini .board li .pts { font-size: 1.3rem; line-height: 1.4; }
-.mini .board li .who { font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mini .who small { display: none; }
-.mini .free { color: #f3c9b6; }
+.start { text-align: center; margin-top: 1rem; animation: rise .8s .15s cubic-bezier(.2, .8, .3, 1) backwards; }
 .lead { font: clamp(1.3rem, 2vw, 1.6rem)/1.75 var(--serif); text-wrap: balance; }
 
 /* টিকিট */
@@ -321,9 +309,7 @@ main:has(> .rank:only-child) { display: grid; }
   .wordmark span:nth-of-type(1) { left: -.04em; top: 2.2rem; }
   .wordmark span:nth-of-type(2) { right: 0; bottom: 0; }
   .wordmark .lantern { position: absolute; left: 0; width: 50%; bottom: 0; height: 76%; z-index: -1; }
-  .start { grid-template-columns: minmax(0, 1fr); gap: .9rem; margin-top: .3rem; text-align: center; }
   .hero .btn { width: 100%; min-height: 3.2rem; margin-top: .4rem; }
-  .mini { padding: .5rem 1rem .3rem; text-align: left; }
   .panel { margin-inline: var(--gap); }
   .ticket { min-height: 7.5rem; }
   .ticket.wide { min-height: 10rem; }
@@ -339,7 +325,7 @@ main:has(> .rank:only-child) { display: grid; }
 @media (max-height: 760px) and (min-width: 641px) {
   .wordmark span { font-size: min(20.5vw, 36svh); translate: 0 1rem; }
 }
-@media (max-height: 790px) and (max-width: 640px) {
+@media (max-height: 600px) and (max-width: 640px) {
   .hero { --sky-h: clamp(2.8rem, 9svh, 5rem); }
   .wordmark { min-height: 12rem; }
   .wordmark span { font-size: min(25vw, 5.8rem); }
