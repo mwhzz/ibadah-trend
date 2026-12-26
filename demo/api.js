@@ -23,9 +23,13 @@ export function createDemo(storage) {
   const today = () => dhaka.format(new Date());
   const pointsOf = (day) => Object.values(day ?? {}).reduce((s, l) => s + l.points, 0);
 
+  const countsOf = (day) => Object.fromEntries(Object.entries(day ?? {}).map(([k, l]) => [k, l.count]));
+
   function periodStart(period) {
     const t = today();
     if (period === 'week') return addDays(t, -((new Date(t).getUTCDay() + 1) % 7));
+    if (period === 'day') return t;
+    if (period === 'year') return t.slice(0, 5) + '01-01';
     if (period === 'month') return t.slice(0, 8) + '01';
     return '0000-00-00';
   }
@@ -37,30 +41,28 @@ export function createDemo(storage) {
     return { place: 1, points: days.reduce((s, d) => s + pointsOf(logs[d]), 0), name: USER.name, district: USER.district, me: true };
   }
 
-  function checkDate(date) {
-    const ok = Array.from({ length: BACKFILL_DAYS }, (_, i) => addDays(today(), -i)).includes(date);
-    return ok ? date : fail('শুধু গত ৭ দিনের হিসাব লেখা যায়।');
-  }
+  const canEdit = (date) => Array.from({ length: BACKFILL_DAYS }, (_, i) => addDays(today(), -i)).includes(date);
+  const checkDate = (date) => (canEdit(date) ? date : fail('শুধু গত ৭ দিনের হিসাব লেখা যায়।'));
 
   function dayState(date) {
     const logs = read();
-    const first = addDays(today(), 1 - BACKFILL_DAYS);
     return {
       date,
       today: today(),
-      counts: Object.fromEntries(Object.entries(logs[date] ?? {}).map(([k, l]) => [k, l.count])),
+      editable: canEdit(date),
+      counts: countsOf(logs[date]),
       points: pointsOf(logs[date]),
-      days: Array.from({ length: BACKFILL_DAYS }, (_, i) => {
-        const d = addDays(first, i);
-        return { date: d, points: pointsOf(logs[d]) };
-      }),
-      week: myRank(logs, 'week'),
-      all: myRank(logs, 'all'),
+      prev: pointsOf(logs[addDays(date, -1)]),
     };
   }
 
   const routes = {
-    'GET day': (q) => dayState(checkDate(q.get('date') || today())),
+    'GET day': (q) => dayState(q.get('date') || today()),
+    'GET history': (q) => ({
+      days: Object.fromEntries(Object.entries(read())
+        .filter(([d, day]) => d.startsWith(q.get('year')) && Object.keys(day).length)
+        .map(([d, day]) => [d, { points: pointsOf(day), counts: countsOf(day) }])),
+    }),
     'PUT day': (q, { date, key, count }) => {
       checkDate(date);
       const item = IBADAH.find((i) => i.key === key) ?? fail('এই ইবাদতটি তালিকায় নেই।');

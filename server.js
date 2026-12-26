@@ -44,6 +44,8 @@ export const addDays = (date, n) => new Date(Date.parse(date) + n * DAY).toISOSt
 function periodStart(period) {
   const today = dhakaToday();
   if (period === 'week') return addDays(today, -((new Date(today).getUTCDay() + 1) % 7)); // শনিবার থেকে
+  if (period === 'day') return today;
+  if (period === 'year') return today.slice(0, 5) + '01-01';
   if (period === 'month') return today.slice(0, 8) + '01';
   if (period === 'all') return '0000-00-00';
   return fail(400, 'সময়সীমা ঠিক নেই।');
@@ -107,7 +109,8 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
     purge: db.prepare('DELETE FROM sessions WHERE expires < ?'),
     session: db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires > ?'),
     day: db.prepare('SELECT key, count, points FROM logs WHERE user_id = ? AND date = ?'),
-    days: db.prepare('SELECT date, SUM(points) AS points FROM logs WHERE user_id = ? AND date >= ? GROUP BY date'),
+    dayPoints: db.prepare('SELECT COALESCE(SUM(points), 0) AS points FROM logs WHERE user_id = ? AND date = ?'),
+    history: db.prepare('SELECT date, key, count, points FROM logs WHERE user_id = ? AND substr(date,1,4) = ? ORDER BY date'),
     setLog: db.prepare(`INSERT INTO logs VALUES (?,?,?,?,?)
       ON CONFLICT DO UPDATE SET count = excluded.count, points = excluded.points`),
     dropLog: db.prepare('DELETE FROM logs WHERE user_id = ? AND date = ? AND key = ?'),
@@ -178,10 +181,12 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
 
   const publicUser = ({ name, phone, email, district, address, hidden, admin }) => ({ name, phone, email, district, address, hidden: !!hidden, admin: !!admin });
 
-  function checkDate(date) {
-    const today = dhakaToday();
-    const allowed = Array.from({ length: BACKFILL_DAYS }, (_, i) => addDays(today, -i));
-    return allowed.includes(date) ? date : fail(400, 'শুধু গত ৭ দিনের হিসাব লেখা যায়।');
+  const canEdit = (date) => Array.from({ length: BACKFILL_DAYS }, (_, i) => addDays(dhakaToday(), -i)).includes(date);
+  const checkDate = (date) => (canEdit(date) ? date : fail(400, 'শুধু গত ৭ দিনের হিসাব লেখা যায়।'));
+  // পুরোনো দিন শুধু দেখা যায়
+  function pastDate(date) {
+    const ok = /^\d{4}-\d\d-\d\d$/.test(date) && !Number.isNaN(Date.parse(date)) && date <= dhakaToday();
+    return ok ? date : fail(400, 'তারিখটি ঠিক নেই।');
   }
 
   // গোপন নাম শুধু নিজে দেখতে পায়
@@ -246,22 +251,14 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
   }
 
   function dayState(user, date) {
-    const today = dhakaToday();
-    const first = addDays(today, 1 - BACKFILL_DAYS);
-    const sums = new Map(sql.days.all(user.id, first).map((d) => [d.date, d.points]));
     const rows = sql.day.all(user.id, date);
-    const mine = (period) => rankFor(user, period).rows.find((r) => r.me);
     return {
       date,
-      today,
+      today: dhakaToday(),
+      editable: canEdit(date),
       counts: Object.fromEntries(rows.map((r) => [r.key, r.count])),
       points: rows.reduce((s, r) => s + r.points, 0),
-      days: Array.from({ length: BACKFILL_DAYS }, (_, i) => {
-        const d = addDays(first, i);
-        return { date: d, points: sums.get(d) ?? 0 };
-      }),
-      week: mine('week') ?? null,
-      all: mine('all') ?? null,
+      prev: sql.dayPoints.get(user.id, addDays(date, -1)).points,
     };
   }
 
@@ -323,7 +320,19 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
       setCookie(req, res, '', 0);
       return {};
     },
-    'GET /api/day': (req, res, q) => dayState(needUser(req), checkDate(q.get('date') || dhakaToday())),
+    'GET /api/day': (req, res, q) => dayState(needUser(req), pastDate(q.get('date') || dhakaToday())),
+    'GET /api/history': (req, res, q) => {
+      const user = needUser(req);
+      const year = q.get('year') ?? '';
+      if (!/^\d{4}$/.test(year)) fail(400, 'সালটি ঠিক নেই।');
+      const days = {};
+      for (const r of sql.history.all(user.id, year)) {
+        const d = (days[r.date] ??= { points: 0, counts: {} });
+        d.points += r.points;
+        d.counts[r.key] = r.count;
+      }
+      return { days };
+    },
     'PUT /api/day': async (req) => {
       const user = needUser(req);
       const { date, key, count } = await readBody(req);

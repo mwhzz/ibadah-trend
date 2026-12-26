@@ -96,7 +96,7 @@ test('নাম, ফোন আর পাসওয়ার্ড দিলেই
 test('ফাইল সংকুচিত হয়ে যায়, না বদলালে আবার যায় না', async () => {
   const first = await fetch(`${base}/app.js`);
   assert.equal(first.headers.get('content-encoding'), 'gzip');
-  assert.match(await first.text(), /lantern/);
+  assert.match(await first.text(), /points/);
   const again = await fetch(`${base}/app.js`, { headers: { 'if-none-match': first.headers.get('etag') } });
   assert.equal(again.status, 304);
 });
@@ -111,7 +111,15 @@ test('জামাতে বেশি পয়েন্ট, যিকিরে 
   assert.equal(await put('subhanallah', 32), 2);
   assert.equal(await put('subhanallah', 33), 3);
   assert.equal(await put('subhanallah', 500), 3);
-  assert.equal(await put('fajr', 0), 1);
+  assert.equal(await put('fajr', 3), 1);
+  assert.equal(await put('quran', 3), 4);
+  assert.equal(await put('quran', 40), 6);
+  assert.equal(await put('study', 59), 7);
+  const { data } = await c('GET', `/api/history?year=${date.slice(0, 4)}`);
+  assert.deepEqual(data.days[date], { points: 7, counts: { fajr: 3, quran: 40, study: 59, subhanallah: 500 } });
+  assert.equal((await c('GET', '/api/history?year=20')).status, 400);
+  assert.equal((await c('GET', '/api/day?date=2020-01-01')).data.editable, false);
+  assert.equal((await c('GET', `/api/day?date=${addDays(date, 1)}`)).status, 400);
 });
 
 test('লগইন, লগআউট ও অ্যাকাউন্ট মোছা', async () => {
