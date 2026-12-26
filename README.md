@@ -51,3 +51,5 @@ npm run reset-password -- 01712345678
 https://mwhzz.github.io/ibadah-trend/ এ সার্ভার ছাড়া ডেমো চলে। হিসাব শুধু দর্শকের ব্রাউজারে থাকে; অ্যাকাউন্ট, গ্রুপ ও সবার র‍্যাঙ্কিং নেই।
 
 `npm run build-demo` দিলে `dist/` ফোল্ডারে ডেমো তৈরি হয়। সেটি `gh-pages` ব্রাঞ্চে তুললে সাইট আপডেট হয়।
+
+হোমের ছবি: Sultan Ahmed Niloy, Wikimedia Commons, CC BY-SA 4.0 (আকার ছোট করা)।

@@ -64,9 +64,9 @@ const PARTS = () => [
 ];
 const dayMost = () => sum(PARTS(), ([, items]) => sum(items, mostFor));
 
-// মিহরাবের খিলান: আদায় হলে সেই ওয়াক্তের রঙে ভরে যায়
-const arch = (i, on, h) => `<div class="arch ${i.key} ${on ? 'lit' : ''}"><svg viewBox="0 0 100 ${h}" aria-hidden="true"><path d="M2 ${h}V72C2 38 26 18 50 3C74 18 98 38 98 72V${h}"/></svg><span>${i.name}</span></div>`;
-const arches = (counts) => [...inGroup('salah'), ...inGroup('tahajjud')].map((i) => arch(i, counts[i.key], 130)).join('');
+// এক ছবির ছয় টুকরো: ওয়াক্ত আদায় হলে সেই জানালাটা খুলে যায়
+const windows = (counts) => [...inGroup('salah'), ...inGroup('tahajjud')].map((i, n) =>
+  `<div class="${counts[i.key] ? 'lit' : ''}"><i style="--n:${n}"></i>${i.name}</div>`).join('');
 
 function compare(d) {
   const isToday = d.date === d.today;
@@ -90,14 +90,14 @@ function salahBlock(counts) {
   });
   const t = inGroup('tahajjud')[0];
   const x = item('excuse');
-  return `<section class="in"><div class="row sp"><h2>নামাজ</h2><button data-key="excuse" data-set="1" aria-pressed="${!!counts[x.key]}" ${off}>এ দিন ওজর আছে</button></div>
+  return `<section class="in card"><div class="row sp"><h2>নামাজ</h2><button data-key="excuse" data-set="1" aria-pressed="${!!counts[x.key]}" ${off}>এ দিন ওজর আছে</button></div>
     <div class="nam">${rows.join('')}<div role="group" aria-label="${t.name}"><b>${t.name}</b>${pick(t, 1, 'পড়েছি')}</div></div></section>`;
 }
 
 function amountBlock(key, title, steps, show) {
   const i = item(key);
   const n = state.day.counts[key] || 0;
-  return `<section><h2>${title}</h2><div class="row sp"><div class="big">${show(n)}</div>
+  return `<section class="card"><h2>${title}</h2><div class="row sp"><div class="big">${show(n)}</div>
     <div class="row">${steps.map(([by, label]) => `<button data-key="${key}" data-step="${by}" ${by < 0 && !n ? 'disabled' : locked()}>${label}</button>`).join('')}</div></div>
     ${bar(n / i.target)}<span class="mute">${n >= i.target ? 'লক্ষ্য পূরণ' : 'লক্ষ্য'}: দিনে ${key === 'study' ? hours(i.target) : `${bn(i.target)} পৃষ্ঠা`}</span>
     <p class="pt">${bn(pointsFor(i, n))} পয়েন্ট। প্রতি ${key === 'study' ? hours(i.per) + 'ে' : 'পৃষ্ঠায়'} ${bn(i.points)}, দিনে সর্বোচ্চ ${bn(i.cap)}</p></section>`;
@@ -105,7 +105,7 @@ function amountBlock(key, title, steps, show) {
 
 const TICK = '<span class="tick"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8l4 5 8-10"/></svg></span>';
 function otherBlock(counts) {
-  return `<section><h2>অন্যান্য আমল</h2><p class="pt">${bn(got(others(), counts))} পয়েন্ট</p><div class="amals">${others().map((i) => {
+  return `<section class="card"><h2>অন্যান্য আমল</h2><p class="pt">${bn(got(others(), counts))} পয়েন্ট</p><div class="amals">${others().map((i) => {
     const n = counts[i.key] || 0;
     const name = `<span class="t">${i.name}${i.note ? `<small>${i.note}</small>` : ''}</span>`;
     if (i.max > 1) return `<div class="${n ? 'on' : ''}">${TICK}${name}<span class="step"><button data-key="${i.key}" data-step="-1" aria-label="${i.name} একটি কমান" ${n ? locked() : 'disabled'}>−</button><output>${bn(n)}</output><button data-key="${i.key}" data-step="1" aria-label="${i.name} একটি বাড়ান" ${n < i.max ? locked() : 'disabled'}>+</button></span></div>`;
@@ -119,9 +119,9 @@ function zikrBlock(counts) {
   const z = item(zikrKey);
   const n = counts[z.key] || 0;
   const off = locked();
-  return `<section class="zikr"><h2>যিকির</h2><div class="row names" role="group" aria-label="কোন যিকির">${list.map((i) =>
+  return `<section class="zikr card"><h2>যিকির</h2><div class="row names" role="group" aria-label="কোন যিকির">${list.map((i) =>
     `<button data-zikr="${i.key}" aria-pressed="${i === z}">${i.name}${counts[i.key] ? ` ${bn(counts[i.key])}` : ''}</button>`).join('')}</div>
-    <button class="tap" data-key="${z.key}" data-step="1" ${off}><b>${bn(n)}</b><span>${z.name}</span><br><span>${n >= z.goal ? `${bn(z.goal)} বার পূর্ণ হয়েছে` : `লক্ষ্য ${bn(z.goal)} বার, গুনতে চাপ দিন`}</span></button>
+    <button class="tap" style="--p:${Math.min(1, n / z.goal)}" data-key="${z.key}" data-step="1" ${off}><b>${bn(n)}</b><span>${z.name}</span><br><span>${n >= z.goal ? `${bn(z.goal)} বার পূর্ণ হয়েছে` : `লক্ষ্য ${bn(z.goal)} বার, গুনতে চাপ দিন`}</span></button>
     <div class="row sp" style="margin-top:.8rem"><label class="times">কতবার<input id="times" inputmode="numeric" autocomplete="off" maxlength="4" ${off}></label>
       <span class="row"><button data-key="${z.key}" data-step="-1" ${n ? off : 'disabled'}>একটি কমান</button><button data-key="${z.key}" data-step="${z.goal}" ${off}>+${bn(z.goal)}</button></span></div>
     <p class="mute" style="margin-top:.6rem">এই দিনে মোট ${bn(sum(list, (i) => counts[i.key] || 0))} বার</p>
@@ -134,7 +134,7 @@ const sheet = (counts) => `${state.day.editable ? '' : '<p class="in mute">৭ �
   ${otherBlock(counts)}</div>${zikrBlock(counts)}</div>`;
 
 /* ---------- লিডারবোর্ড ---------- */
-const boardRow = (r, cls = '', tail = '') => `<li class="${r.me ? 'me' : ''} ${cls}"><span class="r ${r.place <= 3 && r.points ? 'top' : ''}">${bn(r.place)}</span>
+const boardRow = (r, cls = '', tail = '') => `<li class="${r.me ? 'me' : ''} ${cls}"><span class="r ${r.place <= 3 && r.points ? `top${r.place}` : ''}">${bn(r.place)}</span>
   <span class="who">${r.name ? esc(r.name) : 'নাম প্রকাশে অনিচ্ছুক'}${r.me ? ' (আপনি)' : ''}${r.district ? `<small>${esc(r.district)}</small>` : ''}${tail}</span>
   <span><strong>${bn(r.points)}</strong> পয়েন্ট</span></li>`;
 const PERIODS = [['day', 'আজ'], ['week', 'সপ্তাহ'], ['month', 'মাস'], ['year', 'বছর'], ['all', 'সব সময়']];
@@ -194,11 +194,11 @@ function rules() {
 }
 
 function rankPage() {
-  main.innerHTML = `<section class="band"><div class="in lb"><div id="rank"><h1>লিডারবোর্ড</h1>
+  main.innerHTML = `<section class="band soft"><div class="in lb"><div id="rank" class="card"><h1>লিডারবোর্ড</h1>
       ${periodTabs(`<select aria-label="জেলা"><option value="">সব জেলা</option>${state.districts.map((d) => `<option ${d === state.district ? 'selected' : ''}>${d}</option>`).join('')}</select>`)}
       <div class="list" aria-live="polite"></div></div>
-    <div id="mine">${state.user ? '<h2>আজ আপনার পয়েন্ট</h2>' : '<h2>আপনিও যোগ দিন</h2><p style="margin:.6rem 0 1rem">প্রতিদিনের আমল লিখুন, পয়েন্ট জমান, সবার সাথে এগিয়ে চলুন।</p><a class="btn solid" href="#/join">রেজিস্ট্রেশন করুন</a>'}</div></div></section>
-    <section class="band soft grow"><div class="in"><h2>কোন আমলে কত পয়েন্ট</h2><dl class="rules">${rules()}</dl>
+    <div id="mine" class="card dark">${state.user ? '<h2>আজ আপনার পয়েন্ট</h2>' : '<h2>আপনিও যোগ দিন</h2><p style="margin:.6rem 0 1rem">প্রতিদিনের আমল লিখুন, পয়েন্ট জমান, সবার সাথে এগিয়ে চলুন।</p><a class="btn solid" href="#/join">রেজিস্ট্রেশন করুন</a>'}</div></div></section>
+    <section class="band grow"><div class="in"><h2>কোন আমলে কত পয়েন্ট</h2><dl class="rules">${rules()}</dl>
       <p class="mute">পয়েন্ট শুধু নিজেকে নিয়মিত রাখার জন্য, এটি সওয়াবের হিসাব নয়। দিনের হিসাব ঢাকার সময়ে, সপ্তাহ শুরু শনিবার।</p></div></section>`;
   const el = $('#rank');
   wireTabs(el, loadRank);
@@ -216,25 +216,25 @@ async function loadMine() {
   box.innerHTML = `<h2>আজ আপনার পয়েন্ট</h2><div class="big" id="total">${bn(d.points)}</div>
     <div class="parts">${PARTS().map(([name, items]) => {
       const [have, most] = [got(items, d.counts), sum(items, mostFor)];
-      return `<div><span>${name}</span><span><b>${bn(have)}</b> / ${bn(most)}</span></div>`;
+      return `<div><span>${name}</span><span><b>${bn(have)}</b> / ${bn(most)}</span></div>${bar(have / most)}`;
     }).join('')}</div>`;
 }
 
 /* ---------- পাতা ---------- */
+// ছবি: Sultan Ahmed Niloy, CC BY-SA 4.0 (ছোট করা)
+const PHOTO = `<figure class="photo"><img src="${matchMedia('(max-width: 700px)').matches ? 'mosque-small.webp' : 'mosque.webp'}" alt="বায়তুল মোকাররমের বারান্দায় একজন সিজদায়" fetchpriority="high">
+  <figcaption>বায়তুল মোকাররম। ছবি: <a href="https://commons.wikimedia.org/wiki/File:%E0%A6%8F%E0%A6%95%E0%A6%9C%E0%A6%A8_%E0%A6%AE%E0%A6%BE%E0%A6%A6%E0%A7%8D%E0%A6%B0%E0%A6%BE%E0%A6%B8%E0%A6%BE%E0%A6%B0_%E0%A6%9B%E0%A6%BE%E0%A6%A4%E0%A7%8D%E0%A6%B0_%E0%A6%AC%E0%A6%BE%E0%A6%AF%E0%A6%BC%E0%A6%A4%E0%A7%81%E0%A6%B2_%E0%A6%AE%E0%A6%95%E0%A6%BE%E0%A6%B0%E0%A6%BE%E0%A6%AE_%E0%A6%AE%E0%A6%B8%E0%A6%9C%E0%A6%BF%E0%A6%A6%E0%A7%87_%E0%A6%A8%E0%A6%BE%E0%A6%AE%E0%A6%BE%E0%A6%9C_%E0%A6%86%E0%A6%A6%E0%A6%BE%E0%A6%AF%E0%A6%BC_%E0%A6%95%E0%A6%B0%E0%A6%9B%E0%A7%87.jpg" target="_blank" rel="noopener">Sultan Ahmed Niloy</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></figcaption></figure>`;
+
 function home() {
   const name = state.user?.name && state.user.phone ? `${esc(state.user.name)}, আজ` : 'আজ';
-  const row = (lit) => inGroup('salah').map((i) => arch(i, lit(i), 230)).join('');
-  main.innerHTML = `<section class="banner band"><div class="in"><div><h1>${name} হোক গতকালের চেয়ে একটু ভালো</h1>
+  main.innerHTML = `<section class="banner"><div class="words"><h1>${name} হোক গতকালের চেয়ে একটু ভালো</h1>
     <p>${state.user ? '&nbsp;' : 'প্রতিদিনের আমলের সহজ হিসাব।'}</p>
-    <a class="btn solid" href="${state.user ? '#/today' : '#/join'}">${state.user ? 'নিজের আমল ট্র্যাক করুন' : 'শুরু করুন'}</a></div>
-    <div class="arches" aria-hidden="true">${row(() => !state.user)}</div></div></section>`;
+    <a class="btn solid" href="${state.user ? '#/today' : '#/join'}">${state.user ? 'নিজের আমল ট্র্যাক করুন' : 'শুরু করুন'}</a></div>${PHOTO}</section>`;
   const p = $('.banner p');
-  const box = $('.banner .arches');
   if (state.user) queue.then(() => api('GET', 'day')).then(({ counts }) => {
     const done = inGroup('salah').filter((i) => counts[i.key]).length;
     p.textContent = counts.excuse ? 'আজ ওজরের দিন। যিকির ও অন্য আমল চালিয়ে যেতে পারেন।'
       : done < 5 ? `আজ ${bn(done)} ওয়াক্ত আদায় হয়েছে, বাকি ${bn(5 - done)} ওয়াক্ত।` : 'আজকের পাঁচ ওয়াক্তই আদায় হয়েছে।';
-    patch(box, row((i) => counts[i.key]));
   }).catch(() => {});
 }
 
@@ -279,7 +279,7 @@ const enter = ({ user }) => {
   location.hash = sessionStorage.invite ? '#/community' : '#/today';
 };
 
-const page = (inner) => `<section class="band soft grow"><div class="in">${inner}</div></section>`;
+const page = (inner, photo = '') => `<section class="${photo ? 'split' : 'band'} soft grow"><div class="in"><div class="card">${inner}</div></div>${photo}</section>`;
 
 function join() {
   main.innerHTML = page(`<h1>রেজিস্ট্রেশন করুন</h1>
@@ -290,7 +290,7 @@ function join() {
       ${hideBox()}
       <p class="error" role="alert"></p>
       <button class="btn solid" type="submit">রেজিস্ট্রেশন সম্পন্ন করুন</button></form>
-    <p class="swap">আগেই যোগ দিয়েছেন? <a href="#/login">লগইন করুন</a></p>`);
+    <p class="swap">আগেই যোগ দিয়েছেন? <a href="#/login">লগইন করুন</a></p>`, PHOTO);
   wireForm($('form'), async (d) => enter(await api('POST', 'join', d)));
 }
 
@@ -300,7 +300,7 @@ function login() {
       ${field('password', 'পাসওয়ার্ড', 'type="password" required autocomplete="current-password"')}</div>
       <p class="error" role="alert"></p>
       <button class="btn solid" type="submit">লগইন করুন</button></form>
-    <p class="swap">নতুন এসেছেন? <a href="#/join">রেজিস্ট্রেশন করুন</a></p>`);
+    <p class="swap">নতুন এসেছেন? <a href="#/join">রেজিস্ট্রেশন করুন</a></p>`, PHOTO);
   wireForm($('form'), async (d) => enter(await api('POST', 'login', d)));
 }
 
@@ -360,10 +360,10 @@ function drawDay() {
   $('[data-go="1"]').disabled = isToday;
   $('.now').disabled = isToday;
   $('[data-tab=day]').textContent = isToday ? 'আজকের আমল' : 'এ দিনের আমল';
-  patch($('.arches'), arches(d.counts));
+  patch($('.windows'), windows(d.counts));
   patch($('.score'), compare(d));
   if (state.tab !== 'day') return;
-  patch($('.view'), `<div class="band">${sheet(d.counts)}</div>`);
+  patch($('.view'), `<div class="band soft">${sheet(d.counts)}</div>`);
   const times = $('#times');
   if (document.activeElement !== times) times.value = bn(d.counts[zikrKey] || 0).replace(/,/g, '');
 }
@@ -423,7 +423,7 @@ async function statsView() {
   const cols = [stat(sat, fri, days), stat(`${date.slice(0, 7)}-01`, last, days), stat(`${year}-01-01`, `${year}-12-31`, days)];
   const heads = [['সপ্তাহ', `${short(sat)} – ${short(fri)}`], ['মাস', fmtDate(date, { month: 'long' })], ['বছর', fmtDate(date, { year: 'numeric' })]];
   const n = await streak(days);
-  return `<section class="band"><div class="in"><h2>সপ্তাহ, মাস ও বছরের হিসাব</h2>${n ? `<p>টানা ${bn(n)} দিন পাঁচ ওয়াক্ত আদায় হয়েছে।</p>` : ''}
+  return `<section class="band soft grow"><div class="in card"><h2>সপ্তাহ, মাস ও বছরের হিসাব</h2>${n ? `<p>টানা ${bn(n)} দিন পাঁচ ওয়াক্ত আদায় হয়েছে।</p>` : ''}
     <table class="stats"><thead><tr><td></td>${heads.map(([a, b]) => `<th scope="col">${a}<small>${b}</small></th>`).join('')}</tr></thead>
     <tbody>${STATS.map((name, i) => `<tr><th scope="row">${name}</th>${cols.map((c) => `<td>${c[i]}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
 }
@@ -438,7 +438,7 @@ async function calendarView() {
     const n = prayed(days[k]);
     return `<button data-date="${k}" class="l${n === 5 ? 3 : n > 2 ? 2 : n ? 1 : 0}" ${k > today ? 'disabled' : ''} ${k === date ? 'aria-current="date"' : ''}>${bn(i + 1)}<small>${n ? `${bn(n)}/${bn(5)}` : days[k]?.counts.excuse ? 'ওজর' : '&nbsp;'}</small></button>`;
   });
-  return `<section class="band soft grow"><div class="in"><div class="row sp"><h2>${fmtDate(first, { month: 'long', year: 'numeric' })}</h2>
+  return `<section class="band soft grow"><div class="in card"><div class="row sp"><h2>${fmtDate(first, { month: 'long', year: 'numeric' })}</h2>
       <div class="row"><button data-month="-1" aria-label="আগের মাস">‹</button><button data-month="1" aria-label="পরের মাস" ${state.month >= today.slice(0, 7) ? 'disabled' : ''}>›</button></div></div>
     <div class="cal">${['শনি', 'রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহ', 'শুক্র'].map((x) => `<span>${x}</span>`).join('')}${'<i></i>'.repeat((new Date(first).getUTCDay() + 1) % 7)}${cells.join('')}</div>
     <p class="mute" style="margin-top:.9rem">যেকোনো দিনে চাপ দিলে সেই দিনের হিসাব খুলবে। রং যত গাঢ়, তত বেশি ওয়াক্ত আদায়।</p></div></section>`;
@@ -512,7 +512,7 @@ function today() {
   state.tab = 'day';
   state.day = null;
   main.innerHTML = `<div class="track"><section class="band thead"><div class="in"><div class="row"><button data-go="-1" aria-label="আগের দিন">‹</button><h1 class="date"></h1><button data-go="1" aria-label="পরের দিন">›</button><button class="now" data-go="0">আজ</button></div>
-      <div class="arches" aria-hidden="true"></div><div class="score" aria-live="polite"></div></div></section>
+      <div class="dayrow"><div class="windows" aria-hidden="true"></div><div class="score" aria-live="polite"></div></div></div></section>
     <div class="band tabs"><div class="in" role="tablist">${[['day', 'আজকের আমল'], ['stats', 'হিসাব'], ['cal', 'ক্যালেন্ডার']].map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === 'day'}">${l}</button>`).join('')}</div></div>
     <div class="view"></div></div>`;
   say('');
@@ -582,7 +582,7 @@ async function community() {
       <p>${c.mine >= c.days ? 'মাশাআল্লাহ, আপনি এ সপ্তাহের চ্যালেঞ্জ পূর্ণ করেছেন।' : `আপনার হয়েছে ${bn(c.mine)} দিন। <a href="#/today">আজকের আমল লিখুন</a>`}</p>
       <p>${c.active ? `${bn(c.active)} জন চেষ্টা করছেন, পূর্ণ করেছেন ${bn(c.done)} জন।` : 'এ সপ্তাহে এখনো কেউ শুরু করেননি।'}</p></div></div>
     </section>
-    <div class="band"><div class="in lb"><section class="own-groups"><h2>আমার গ্রুপ</h2>
+    <div class="band soft grow"><div class="in lb"><section class="own-groups card"><h2>আমার গ্রুপ</h2>
       <p class="sub">পরিবার, বন্ধু বা মহল্লার সবাইকে নিয়ে গ্রুপ করুন। গ্রুপের ভেতরে আলাদা লিডারবোর্ড হবে।</p>
       <div class="groups">${d.groups.map((g) => `<a href="#/group/${g.id}"><span><b>${esc(g.name)}</b>${bn(g.members)} জন সদস্য</span><span>আপনার স্থান <b style="display:inline">${bn(g.place)}</b></span></a>`).join('')}</div>
       <div class="pg">
@@ -591,7 +591,7 @@ async function community() {
         <form id="new">${field('name', 'নতুন গ্রুপের নাম', 'required minlength="2" maxlength="40" autocomplete="off"')}
           <p class="error" role="alert"></p><button class="btn" type="submit">গ্রুপ বানান</button></form>
       </div></section>
-    <section class="notices"><h2>নোটিশ</h2>
+    <section class="notices card"><h2>নোটিশ</h2>
       ${state.user.admin ? `<form id="notice"><div class="field"><label for="f-body">নতুন নোটিশ</label>
         <textarea id="f-body" name="body" rows="3" required maxlength="1000"></textarea></div>
         <p class="error" role="alert"></p><button class="btn solid" type="submit">সবাইকে জানান</button></form>` : ''}
@@ -620,8 +620,8 @@ async function community() {
 }
 
 async function group(id) {
-  main.innerHTML = `<section class="band" id="group"><div class="in lb"><div><a class="link" href="#/community">সব গ্রুপ</a><h1></h1>${periodTabs()}<div class="list" aria-live="polite"></div></div>
-    <div class="more"></div></div></section>`;
+  main.innerHTML = `<section class="band soft grow" id="group"><div class="in lb"><div class="card"><a class="link" href="#/community">সব গ্রুপ</a><h1></h1>${periodTabs()}<div class="list" aria-live="polite"></div></div>
+    <div class="more card"></div></div></section>`;
   const el = $('#group');
   let call = 0;
   let g;
