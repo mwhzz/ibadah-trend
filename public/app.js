@@ -9,7 +9,7 @@ const fmtDate = (d, opt) => new Intl.DateTimeFormat('bn-BD', { timeZone: 'UTC', 
 const dhaka = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' });
 const state = {
   today: () => dhaka.format(new Date()),
-  user: null, ibadah: [], districts: [], day: null, tab: 'day', month: '', period: 'week', district: '' };
+  user: null, banners: [], demo: false, ibadah: [], districts: [], day: null, tab: 'day', month: '', period: 'week', district: '' };
 const DAY = 864e5;
 const addDays = (date, n) => new Date(Date.parse(date) + n * DAY).toISOString().slice(0, 10);
 const saturday = (date) => addDays(date, -((new Date(date).getUTCDay() + 1) % 7));
@@ -157,6 +157,17 @@ const chase = (rows) => {
   return rows.length > 1 ? 'আপনি সবার ওপরে আছেন।' : 'আপনিই প্রথম। অন্যরা আমল লিখলে এখানে দেখা যাবে।';
 };
 
+// কার্ড: প্রথম জনের কতটা কাছে, সেটা মুকুটের দিকে এগোনো দাগে বোঝা যায়
+const CROWN = '<svg class="crown" viewBox="0 0 24 18" aria-hidden="true"><path d="M2 15 1 4l6 4 5-7 5 7 6-4-1 11z"/></svg>';
+const letters = new Intl.Segmenter('bn', { granularity: 'grapheme' });
+const rankCard = (r, most) => `<li class="${r.me ? 'me' : ''}"><span class="r">${bn(r.place)}</span>
+  <span class="face ${r.place <= 3 && r.points ? `top${r.place}` : ''}">${r.name ? esc([...letters.segment(r.name)][0].segment) : '?'}</span>
+  <div><b>${r.name ? esc(r.name) : 'নাম প্রকাশে অনিচ্ছুক'}</b><small>${[r.me && 'আপনি', r.district && esc(r.district)].filter(Boolean).join(', ') || '&nbsp;'}</small>
+    <span class="race">${bar(r.points / most)}${CROWN}</span></div>
+  <span class="pts"><strong>${bn(r.points)}</strong>পয়েন্ট</span></li>`;
+const FIRST = matchMedia('(max-width: 700px)').matches ? 6 : 12;
+let rankOpen = false;
+
 let rankCall = 0;
 const rankSeen = new Map(); // আগে দেখা তালিকা সাথে সাথে আসে, নতুনটা পেছনে লোড হয়
 async function loadRank() {
@@ -165,8 +176,15 @@ async function loadRank() {
   const path = `rank?period=${state.period}&district=${encodeURIComponent(state.district)}`;
   const seenKey = `${state.user?.phone ?? ''}|${path}`;
   const draw = (rows) => {
-    box.innerHTML = `<ol class="board">${rows.map((r, i) => boardRow(r, i === 50 ? 'gap' : '')).join('')
-      || '<li class="none">এখনো কোনো পয়েন্ট জমা হয়নি। আপনার একটি আমল দিয়েই শুরু হোক।</li>'}</ol><p style="margin-top:1rem">${chase(rows)}</p>`;
+    const most = rows[0]?.points || 1;
+    const shown = rankOpen ? rows : rows.filter((r, i) => i < FIRST || r.me);
+    box.innerHTML = `<p class="chase">${chase(rows)}</p><ol class="cards">${shown.map((r) => rankCard(r, most)).join('')
+      || '<li class="none">এখনো কোনো পয়েন্ট জমা হয়নি। আপনার একটি আমল দিয়েই শুরু হোক।</li>'}</ol>
+      ${shown.length < rows.length ? '<button class="more-rank">আরও দেখুন</button>' : ''}`;
+    $('.more-rank', box)?.addEventListener('click', () => {
+      rankOpen = true;
+      draw(rows);
+    });
   };
   const seen = rankSeen.get(seenKey);
   if (seen) draw(seen);
@@ -193,15 +211,19 @@ function rules() {
   ].join('');
 }
 
-function rankPage() {
-  main.innerHTML = `<section class="band soft"><div class="in lb"><div id="rank" class="card"><h1>লিডারবোর্ড</h1>
-      ${periodTabs(`<select aria-label="জেলা"><option value="">সব জেলা</option>${state.districts.map((d) => `<option ${d === state.district ? 'selected' : ''}>${d}</option>`).join('')}</select>`)}
-      <div class="list" aria-live="polite"></div></div>
-    <div id="mine" class="card dark">${state.user ? '<h2>আজ আপনার পয়েন্ট</h2>' : '<h2>আপনিও যোগ দিন</h2><p style="margin:.6rem 0 1rem">প্রতিদিনের আমল লিখুন, পয়েন্ট জমান, সবার সাথে এগিয়ে চলুন।</p><a class="btn solid" href="#/join">রেজিস্ট্রেশন করুন</a>'}</div></div></section>
-    <section class="band grow"><div class="in"><h2>কোন আমলে কত পয়েন্ট</h2><dl class="rules">${rules()}</dl>
-      <p class="mute">পয়েন্ট শুধু নিজেকে নিয়মিত রাখার জন্য, এটি সওয়াবের হিসাব নয়। দিনের হিসাব ঢাকার সময়ে, সপ্তাহ শুরু শনিবার।</p></div></section>`;
+const rankSection = () => `<section class="band soft" id="rank"><div class="in"><h2>লিডারবোর্ড</h2>
+    ${periodTabs(`<select aria-label="জেলা"><option value="">সব জেলা</option>${state.districts.map((d) => `<option ${d === state.district ? 'selected' : ''}>${d}</option>`).join('')}</select>`)}
+    <div class="list" aria-live="polite"></div></div></section>
+  <section class="band grow"><div class="in lb"><div id="mine" class="card dark">${state.user ? '<h2>আজ আপনার পয়েন্ট</h2>' : '<h2>আপনিও যোগ দিন</h2><p style="margin:.6rem 0 1rem">প্রতিদিনের আমল লিখুন, পয়েন্ট জমান, সবার সাথে এগিয়ে চলুন।</p><a class="btn solid" href="#/join">রেজিস্ট্রেশন করুন</a>'}</div>
+    <div><h2>কোন আমলে কত পয়েন্ট</h2><dl class="rules">${rules()}</dl>
+      <p class="mute">পয়েন্ট শুধু নিজেকে নিয়মিত রাখার জন্য, এটি সওয়াবের হিসাব নয়। দিনের হিসাব ঢাকার সময়ে, সপ্তাহ শুরু শনিবার।</p></div></div></section>`;
+function wireRank() {
   const el = $('#rank');
-  wireTabs(el, loadRank);
+  rankOpen = false;
+  wireTabs(el, () => {
+    rankOpen = false;
+    loadRank();
+  });
   $('select', el).addEventListener('change', (e) => {
     state.district = e.target.value;
     loadRank();
@@ -225,11 +247,86 @@ async function loadMine() {
 const PHOTO = `<figure class="photo"><img src="${matchMedia('(max-width: 700px)').matches ? 'mosque-small.webp' : 'mosque.webp'}" alt="বায়তুল মোকাররমের বারান্দায় একজন সিজদায়" fetchpriority="high">
   <figcaption>বায়তুল মোকাররম। ছবি: <a href="https://commons.wikimedia.org/wiki/File:%E0%A6%8F%E0%A6%95%E0%A6%9C%E0%A6%A8_%E0%A6%AE%E0%A6%BE%E0%A6%A6%E0%A7%8D%E0%A6%B0%E0%A6%BE%E0%A6%B8%E0%A6%BE%E0%A6%B0_%E0%A6%9B%E0%A6%BE%E0%A6%A4%E0%A7%8D%E0%A6%B0_%E0%A6%AC%E0%A6%BE%E0%A6%AF%E0%A6%BC%E0%A6%A4%E0%A7%81%E0%A6%B2_%E0%A6%AE%E0%A6%95%E0%A6%BE%E0%A6%B0%E0%A6%BE%E0%A6%AE_%E0%A6%AE%E0%A6%B8%E0%A6%9C%E0%A6%BF%E0%A6%A6%E0%A7%87_%E0%A6%A8%E0%A6%BE%E0%A6%AE%E0%A6%BE%E0%A6%9C_%E0%A6%86%E0%A6%A6%E0%A6%BE%E0%A6%AF%E0%A6%BC_%E0%A6%95%E0%A6%B0%E0%A6%9B%E0%A7%87.jpg" target="_blank" rel="noopener">Sultan Ahmed Niloy</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></figcaption></figure>`;
 
+/* ---------- হোমের ব্যানার ---------- */
+const slides = () => `<div class="slides"><div class="strip">${state.banners.map((b, i) => `<img src="${esc(b.src)}" alt="ব্যানার ${bn(i + 1)}">`).join('')}</div>
+  ${state.banners.length > 1 ? `<div class="dots">${state.banners.map((b, i) => `<button aria-label="ব্যানার ${bn(i + 1)}" ${i ? '' : 'aria-current="true"'}></button>`).join('')}</div>` : ''}</div>`;
+let slideTimer;
+function wireSlides() {
+  const strip = $('.strip');
+  const dots = [...document.querySelectorAll('.dots button')];
+  const at = () => Math.round(strip.scrollLeft / strip.clientWidth);
+  const go = (i) => strip.scrollTo({ left: i * strip.clientWidth, behavior: calm.matches ? 'instant' : 'smooth' });
+  dots.forEach((dot, i) => dot.addEventListener('click', () => go(i)));
+  strip.addEventListener('scroll', () => dots.forEach((dot, i) => (i === at() ? dot.setAttribute('aria-current', 'true') : dot.removeAttribute('aria-current'))), { passive: true });
+  clearInterval(slideTimer);
+  if (dots.length && !calm.matches) slideTimer = setInterval(() => {
+    if (!strip.isConnected) return clearInterval(slideTimer);
+    if (!document.hidden && !strip.parentElement.matches(':hover, :focus-within')) go((at() + 1) % dots.length);
+  }, 6000);
+}
+
+// বড় ছবি পাঠানোর আগে ব্রাউজারেই ছোট করা হয়
+async function shrink(file) {
+  const image = await createImageBitmap(file).catch(() => {
+    throw new Error('ছবিটি পড়া যায়নি। JPG বা PNG ছবি দিন।');
+  });
+  const width = Math.min(image.width, state.demo ? 1500 : 1920);
+  const canvas = Object.assign(document.createElement('canvas'), { width, height: Math.round((image.height * width) / image.width) });
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.84);
+}
+
+function bannerDialog() {
+  const box = document.createElement('dialog');
+  box.setAttribute('aria-label', 'হোমের ব্যানার');
+  const draw = (error = '') => {
+    box.innerHTML = `<h2>হোমের ব্যানার</h2><p class="sub">চওড়া ছবি দিন, যেমন ১৯২০×৭০০। একাধিক দিলে একটার পর একটা দেখাবে। কোনোটা না থাকলে মসজিদের ছবিটা থাকবে।${state.demo ? ' ডেমোতে ব্যানার শুধু আপনার এই ব্রাউজারে দেখা যাবে।' : ''}</p>
+      <div class="thumbs">${state.banners.map((b) => `<div><img src="${esc(b.src)}" alt=""><button data-drop="${b.id}">মুছুন</button></div>`).join('')}</div>
+      <p class="error" role="alert">${esc(error)}</p>
+      <div class="row sp"><label class="btn solid">ছবি যোগ করুন<input type="file" accept="image/*"></label><button class="close">হয়ে গেছে</button></div>`;
+  };
+  const change = async (job) => {
+    box.inert = true;
+    let error = '';
+    try {
+      state.banners = (await job()).banners;
+    } catch (e) {
+      error = e.message;
+    }
+    box.inert = false;
+    draw(error);
+  };
+  box.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) change(async () => api('POST', 'banners', { image: await shrink(file) }));
+  });
+  box.addEventListener('click', (e) => {
+    if (e.target.closest('.close')) return box.close();
+    const id = e.target.closest('[data-drop]')?.dataset.drop;
+    if (id) change(() => api('DELETE', 'banners', { id: Number(id) }));
+  });
+  box.addEventListener('close', () => {
+    box.remove();
+    if ($('.banner')) home();
+  });
+  draw();
+  document.body.append(box);
+  box.showModal();
+}
+
 function home() {
   const name = state.user?.name && state.user.phone ? `${esc(state.user.name)}, আজ` : 'আজ';
-  main.innerHTML = `<section class="banner"><div class="words"><h1>${name} হোক গতকালের চেয়ে একটু ভালো</h1>
-    <p>${state.user ? '&nbsp;' : 'প্রতিদিনের আমলের সহজ হিসাব।'}</p>
-    <a class="btn solid" href="${state.user ? '#/today' : '#/join'}">${state.user ? 'নিজের আমল ট্র্যাক করুন' : 'শুরু করুন'}</a></div>${PHOTO}</section>`;
+  const words = `<div class="words"><div><h1>${name} হোক গতকালের চেয়ে একটু ভালো</h1>
+    <p>${state.user ? '&nbsp;' : 'প্রতিদিনের আমলের সহজ হিসাব।'}</p></div>
+    <a class="btn solid" href="${state.user ? '#/today' : '#/join'}">${state.user ? 'নিজের আমল ট্র্যাক করুন' : 'শুরু করুন'}</a></div>`;
+  const edit = state.user?.admin || state.demo ? '<button class="edit-banner">ব্যানার বদলান</button>' : '';
+  main.innerHTML = `<section class="banner ${state.banners.length ? 'custom' : ''}">${state.banners.length ? words + slides() : words + PHOTO}${edit}</section>${rankSection()}`;
+  wireRank();
+  if (state.banners.length) wireSlides();
+  $('.edit-banner')?.addEventListener('click', bannerDialog);
   const p = $('.banner p');
   if (state.user) queue.then(() => api('GET', 'day')).then(({ counts }) => {
     const done = inGroup('salah').filter((i) => counts[i.key]).length;
@@ -674,7 +771,7 @@ const PAGES = {
   '#/': [home, 'Better One'],
   '#/join': [join, 'রেজিস্ট্রেশন', 'guest'],
   '#/login': [login, 'লগইন', 'guest'],
-  '#/rank': [rankPage, 'লিডারবোর্ড'],
+  '#/rank': [home, 'লিডারবোর্ড'],
   '#/today': [today, 'আমার আমল', 'user'],
   '#/community': [community, 'কমিউনিটি', 'user'],
   '#/profile': [profile, 'প্রোফাইল', 'user'],
@@ -708,6 +805,7 @@ function showPage(page, title, hash, first) {
     scrollTo({ top: 0, behavior: 'instant' });
     main.focus({ preventScroll: true });
   }
+  if (hash === '#/rank') $('#rank').scrollIntoView({ behavior: 'instant' }); // লিডারবোর্ড হোমেরই অংশ
 }
 
 $('.skip').addEventListener('click', (e) => {

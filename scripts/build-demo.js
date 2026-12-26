@@ -21,7 +21,7 @@ swap('<link rel="stylesheet" href="/style.css">', '<link rel="stylesheet" href="
 swap('<link rel="modulepreload" href="/points.js">', ['points', 'app', 'api', 'ibadah', 'districts'].map((f) => `<link rel="modulepreload" href="./${f}.js">`).join('\n  '));
 swap('href="/fonts/', 'href="./fonts/');
 swap('href="/fonts/', 'href="./fonts/');
-swap('<header id="nav"', '<div id="demo">এটি ডেমো। আপনার হিসাব শুধু এই ব্রাউজারে থাকে, র‍্যাঙ্কিংয়েও শুধু আপনি আছেন। <button type="button">হিসাব মুছুন</button></div>\n  <header id="nav"');
+swap('<header id="nav"', '<div id="demo">এটি ডেমো। আপনার হিসাব শুধু এই ব্রাউজারে থাকে, লিডারবোর্ডের বাকি নামগুলো নমুনা। <button type="button">হিসাব মুছুন</button></div>\n  <header id="nav"');
 swap('<script type="module" src="/app.js"></script>', '<script type="module" src="./demo.js"></script>\n  <script type="module" src="./app.js"></script>');
 
 // ঠিকানায় সংস্করণ জুড়ে দেওয়া, যাতে ব্রাউজার নতুন আর পুরোনো ফাইল মিশিয়ে না ফেলে

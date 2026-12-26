@@ -24,6 +24,7 @@ const SESSION_DAYS = 60;
 const DAY = 86_400_000;
 const MAX_GROUPS = 10;
 const MAX_MEMBERS = 200;
+const MAX_BANNERS = 5;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // 0/O, 1/I/L বাদ
 const byKey = new Map(IBADAH.map((i) => [i.key, i]));
 
@@ -78,14 +79,14 @@ function readPassword(raw) {
   return raw;
 }
 
-async function readBody(req) {
+async function readBody(req, limit = 10_000) {
   // JSON ছাড়া কিছু না নেওয়ায় অন্য সাইটের ফর্ম থেকে অনুরোধ আসতে পারে না
   if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) fail(415, 'JSON পাঠাতে হবে।');
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 10_000) fail(413, 'অনুরোধটি অনেক বড়।');
+    if (size > limit) fail(413, 'অনুরোধটি অনেক বড়।');
     chunks.push(chunk);
   }
   let body;
@@ -119,6 +120,10 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
     notices: db.prepare('SELECT id, body, date FROM notices ORDER BY id DESC LIMIT 20'),
     addNotice: db.prepare('INSERT INTO notices (body, date) VALUES (?,?)'),
     dropNotice: db.prepare('DELETE FROM notices WHERE id = ?'),
+    banners: db.prepare('SELECT id FROM banners ORDER BY id'),
+    banner: db.prepare('SELECT image FROM banners WHERE id = ?'),
+    addBanner: db.prepare('INSERT INTO banners (image) VALUES (?)'),
+    dropBanner: db.prepare('DELETE FROM banners WHERE id = ?'),
     addGroup: db.prepare('INSERT INTO groups (name, code, owner_id) VALUES (?,?,?)'),
     group: db.prepare('SELECT * FROM groups WHERE id = ?'),
     groupByCode: db.prepare('SELECT * FROM groups WHERE code = ?'),
@@ -263,10 +268,12 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
     };
   }
 
+  const banners = () => sql.banners.all().map(({ id }) => ({ id, src: `/api/banner?id=${id}` }));
+
   const routes = {
     'GET /api/start': (req) => {
       const user = userOf(req);
-      return { ibadah: IBADAH, districts: DISTRICTS, user: user ? publicUser(user) : null };
+      return { ibadah: IBADAH, districts: DISTRICTS, user: user ? publicUser(user) : null, banners: banners() };
     },
     'POST /api/join': async (req, res) => {
       const b = await readBody(req);
@@ -373,6 +380,30 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
       sql.dropNotice.run(id);
       return {};
     },
+    'GET /api/banner': (req, res, q) => {
+      const row = sql.banner.get(Number(q.get('id')) || 0) ?? fail(404, 'ছবিটি পাওয়া যায়নি।');
+      res.setHeader('Content-Type', 'image/jpeg');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.end(row.image);
+    },
+    // ছবি ব্রাউজারেই ছোট করে JPEG বানিয়ে পাঠানো হয়
+    'POST /api/banners': async (req) => {
+      needAdmin(req);
+      const { image } = await readBody(req, 4_000_000);
+      const data = /^data:image\/jpeg;base64,([\w+/]+=*)$/.exec(image)?.[1];
+      const bytes = Buffer.from(data ?? '', 'base64');
+      if (bytes.length < 100 || bytes.readUIntBE(0, 3) !== 0xffd8ff) fail(400, 'ছবিটি পড়া যায়নি। অন্য একটি ছবি দিন।');
+      if (sql.banners.all().length >= MAX_BANNERS) fail(400, 'সর্বোচ্চ ৫টি ব্যানার রাখা যায়। আগে একটি মুছুন।');
+      sql.addBanner.run(bytes);
+      return { banners: banners() };
+    },
+    'DELETE /api/banners': async (req) => {
+      needAdmin(req);
+      const { id } = await readBody(req);
+      if (!Number.isInteger(id)) fail(400, 'ব্যানারটি পাওয়া যায়নি।');
+      sql.dropBanner.run(id);
+      return { banners: banners() };
+    },
     'POST /api/groups': async (req) => {
       const user = needUser(req);
       const name = text((await readBody(req)).name, 'গ্রুপের নাম', 2, 40);
@@ -460,6 +491,7 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
         return await serveStatic(url.pathname, req, res);
       }
       const data = await handler(req, res, url.searchParams);
+      if (res.writableEnded) return; // ছবি নিজেই পাঠানো হয়ে গেছে
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.setHeader('Cache-Control', 'no-store');
       res.end(JSON.stringify(data));

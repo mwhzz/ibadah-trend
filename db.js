@@ -56,6 +56,10 @@ export function openDb(path) {
       PRIMARY KEY (group_id, user_id)
     ) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS members_user ON members(user_id);
+    CREATE TABLE IF NOT EXISTS banners (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      image BLOB NOT NULL
+    );
   `);
   // আগের ডাটাবেসে কলামটি ছিল না
   if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'admin'))

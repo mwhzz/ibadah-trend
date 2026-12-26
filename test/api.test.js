@@ -172,6 +172,8 @@ test('নোটিশ শুধু অ্যাডমিন লিখতে ও 
   await c('POST', '/api/join', person(8));
   assert.equal((await client()('GET', '/api/community')).status, 401);
   assert.equal((await c('POST', '/api/notices', { body: 'হ্যালো' })).status, 403);
+  assert.equal((await c('POST', '/api/banners', { image: '' })).status, 403);
+  assert.equal((await c('DELETE', '/api/banners', { id: 1 })).status, 403);
   assert.equal((await c('PUT', '/api/me', person(8, { admin: true }))).data.user.admin, false);
   const db = new DatabaseSync(dbPath);
   db.exec("UPDATE users SET admin = 1 WHERE phone = '01712345678'");
@@ -181,6 +183,19 @@ test('নোটিশ শুধু অ্যাডমিন লিখতে ও 
   assert.equal(n.body, 'হ্যালো');
   await c('DELETE', '/api/notices', { id: n.id });
   assert.equal((await c('GET', '/api/community')).data.notices.length, 0);
+
+  // ব্যানারও শুধু অ্যাডমিনের
+  const image = `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(30_000, 7)]).toString('base64')}`;
+  assert.equal((await client()('POST', '/api/banners', { image })).status, 401);
+  assert.equal((await c('POST', '/api/banners', { image: 'data:image/jpeg;base64,PHN2Zz4=' })).status, 400);
+  assert.equal((await c('POST', '/api/banners', {})).status, 400);
+  for (let i = 0; i < 5; i++) assert.equal((await c('POST', '/api/banners', { image })).status, 200);
+  assert.equal((await c('POST', '/api/banners', { image })).status, 400, 'সর্বোচ্চ ৫টি');
+  const { banners } = (await client()('GET', '/api/start')).data;
+  assert.equal(banners.length, 5);
+  assert.equal((await client()('GET', '/api/banner?id=999')).status, 404);
+  for (const { id } of banners) await c('DELETE', '/api/banners', { id });
+  assert.equal((await client()('GET', '/api/start')).data.banners.length, 0);
 });
 
 test('চ্যালেঞ্জে দিন গোনা হয় সবগুলো আদায় হলে', async () => {
