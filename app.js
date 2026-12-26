@@ -1,4 +1,4 @@
-import { mostFor, pointsFor } from './points.js?v=63627c0f0a';
+import { mostFor, pointsFor } from './points.js?v=6c1083e8a3';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const main = $('#main');
@@ -319,19 +319,22 @@ function bannerDialog() {
 
 function home() {
   const name = state.user?.name && state.user.phone ? `${esc(state.user.name)}, আজ` : 'আজ';
+  const waqts = (counts) => inGroup('salah').map((i) => `<span class="${counts[i.key] ? 'on' : ''}">${TICK}<b>${i.name}</b><small>${i.levels[counts[i.key] - 1]?.name ?? 'বাকি'}</small></span>`).join('');
   const words = `<div class="words"><div><h1>${name} হোক গতকালের চেয়ে একটু ভালো</h1>
     <p>${state.user ? '&nbsp;' : 'প্রতিদিনের আমলের সহজ হিসাব।'}</p></div>
     <a class="btn solid" href="${state.user ? '#/today' : '#/join'}">${state.user ? 'নিজের আমল ট্র্যাক করুন' : 'শুরু করুন'}</a></div>`;
   const edit = state.user?.admin || state.demo ? '<button class="edit-banner">ব্যানার বদলান</button>' : '';
-  main.innerHTML = `<section class="banner ${state.banners.length ? 'custom' : ''}">${state.banners.length ? words + slides() : words + PHOTO}${edit}</section>${rankSection()}`;
+  main.innerHTML = `<section class="banner ${state.banners.length ? 'custom' : ''}">${state.banners.length ? words + slides() : words + PHOTO}${edit}</section>${state.user ? `<a class="waqts" href="#/today">${waqts({})}</a>` : ''}${rankSection()}`;
   wireRank();
   if (state.banners.length) wireSlides();
   $('.edit-banner')?.addEventListener('click', bannerDialog);
   const p = $('.banner p');
+  const today5 = $('.waqts');
   if (state.user) queue.then(() => api('GET', 'day')).then(({ counts }) => {
     const done = inGroup('salah').filter((i) => counts[i.key]).length;
     p.textContent = counts.excuse ? 'আজ ওজরের দিন। যিকির ও অন্য আমল চালিয়ে যেতে পারেন।'
       : done < 5 ? `আজ ${bn(done)} ওয়াক্ত আদায় হয়েছে, বাকি ${bn(5 - done)} ওয়াক্ত।` : 'আজকের পাঁচ ওয়াক্তই আদায় হয়েছে।';
+    patch(today5, waqts(counts));
   }).catch(() => {});
 }
 

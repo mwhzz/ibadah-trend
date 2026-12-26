@@ -1,7 +1,7 @@
 // app.js-এর আগে চলে: /api/ অনুরোধগুলো সার্ভারের বদলে ব্রাউজারে সামলায়
-import { createDemo } from './api.js?v=63627c0f0a';
-import { IBADAH } from './ibadah.js?v=63627c0f0a';
-import { DISTRICTS } from './districts.js?v=63627c0f0a';
+import { createDemo } from './api.js?v=6c1083e8a3';
+import { IBADAH } from './ibadah.js?v=6c1083e8a3';
+import { DISTRICTS } from './districts.js?v=6c1083e8a3';
 
 const demo = createDemo(localStorage);
 
