@@ -83,6 +83,16 @@ test('সীমার বাইরের হিসাব নেয় না', a
   if (other) assert.equal(await put({ date: other, key: 'hajj', count: 1 }), 409);
 });
 
+test('নাম, ফোন আর পাসওয়ার্ড দিলেই যোগ দেওয়া যায়', async () => {
+  const c = client();
+  const joined = await c('POST', '/api/join', { name: 'সহজ', phone: '01812345678', password: 'secret-pass' });
+  assert.equal(joined.status, 200);
+  assert.equal(joined.data.user.district, '');
+  assert.equal((await c('PUT', '/api/me', { name: 'সহজ', email: 'ভুল' })).status, 400);
+  assert.equal((await c('PUT', '/api/me', { name: 'সহজ', district: 'নেই' })).status, 400);
+  assert.equal((await c('PUT', '/api/me', { name: 'সহজ', district: 'ঢাকা' })).data.user.district, 'ঢাকা');
+});
+
 test('লগইন, লগআউট ও অ্যাকাউন্ট মোছা', async () => {
   const c = client();
   await c('POST', '/api/join', person(4));

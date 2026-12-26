@@ -55,12 +55,11 @@ h1, h2, h3 { font-weight: 400; line-height: 1.25; text-wrap: balance; }
 .halo, .flame { opacity: var(--lit, 1); transition: opacity 1.1s ease; }
 .wordmark .lantern { height: 100%; width: 100%; animation: sway 7s ease-in-out infinite; }
 @keyframes sway { 0%, 100% { rotate: -1.6deg; } 50% { rotate: 1.6deg; } }
-.hero .btn { width: min(100%, 29rem); margin-top: 1.6rem; }
-.lead { font: 1.3rem/1.75 var(--serif); max-width: 35em; margin: clamp(2.5rem, 6vw, 5rem) auto; text-wrap: balance; }
+.hero .btn { width: min(100%, 22rem); min-height: 3.6rem; font-size: 1.25rem; margin: 1.2rem 0 3rem; }
+.lead { font: 1.3rem/1.75 var(--serif); margin-top: 1.4rem; text-wrap: balance; }
 
 /* টিকিট */
-.section { padding: clamp(2rem, 5vw, 4rem) var(--gap); max-width: 82rem; margin: 0 auto; width: 100%; }
-.section > h2, .panel h1 { font: 400 clamp(2rem, 4.4vw, 3.4rem)/1.35 var(--serif); color: var(--red); }
+.panel h1 { font: 400 clamp(2rem, 4.4vw, 3.4rem)/1.35 var(--serif); color: var(--red); }
 .sub { color: var(--muted); max-width: 40em; margin: .4rem 0 1.8rem; }
 .tickets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .ticket { display: grid; grid-template-columns: minmax(0, 1fr) clamp(5.6rem, 11vw, 8rem); min-height: 9.5rem; text-align: left; width: 100%; color: var(--red); }
@@ -111,7 +110,7 @@ button.waqt:hover i { background: #a10a1422; }
 .stepper button:not(:disabled):hover { background: #a10a1422; }
 .on .stepper button:not(:disabled):hover { background: #fff3e633; }
 .stepper output { font-size: 1.5rem; min-width: 1.4em; text-align: center; }
-.fine { font: italic 1.1rem/1.7 var(--serif); color: var(--red); margin-top: 1.8rem; max-width: 42em; }
+.hint { font-size: 1.15rem; color: var(--ink); margin-top: .4rem; }
 
 /* সূর্যাস্তের গ্রেডিয়েন্ট */
 .dusk { position: relative; isolation: isolate; color: var(--cream); background:
@@ -167,6 +166,7 @@ button.waqt:hover i { background: #a10a1422; }
 /* ফর্ম */
 .panel { max-width: 44rem; margin: 0 auto; padding: 2rem var(--gap) 5rem; }
 .panel.narrow { max-width: 30rem; }
+.narrow h1:has(+ form) { margin-bottom: 1.2rem; }
 form { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem 1.4rem; }
 .narrow form { grid-template-columns: 1fr; }
 .field { display: grid; gap: .3rem; align-content: start; }
@@ -218,12 +218,8 @@ main:has(> .rank:only-child) { display: grid; }
 .board .link { display: block; font-size: .95rem; margin-top: .2rem; }
 
 /* ফুটার */
-#foot { padding: clamp(2rem, 4vw, 3rem) var(--gap) 1rem; overflow: hidden; }
-#foot .big { font: 600 28.5vw/1.15 var(--sans); font-stretch: 80%; letter-spacing: -.03em; white-space: nowrap; margin: 0 0 -.08em -.03em; }
-#foot .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; border-top: 1px solid #fff3e666; padding-top: .8rem; }
-#foot.slim .big { display: none; }
-#foot.slim { padding-top: 1rem; background: linear-gradient(100deg, #c9301a, #a10a14 40%, #21060f); }
-#foot.slim .row { border: 0; padding: 0; }
+#foot { padding: 1rem var(--gap); background: linear-gradient(100deg, #c9301a, #a10a14 40%, #21060f); }
+#foot .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; }
 
 #toast {
   position: fixed; left: 50%; bottom: 1.5rem; translate: -50% 200%; z-index: 10; background: var(--ink); color: var(--cream);

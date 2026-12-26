@@ -51,13 +51,15 @@ function text(value, label, min, max) {
   return v;
 }
 
+// নাম ছাড়া বাকিগুলো ঐচ্ছিক, পরে প্রোফাইল থেকে দেওয়া যায়
 function readProfile(b) {
   const name = text(b.name, 'আপনার নাম', 2, 60);
-  const email = text(b.email, 'ইমেইল', 1, 120).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, 'ইমেইলটি ঠিক নেই। যেমন: name@gmail.com');
-  if (!DISTRICTS.includes(b.district)) fail(400, 'তালিকা থেকে জেলা বেছে নিন।');
-  const address = text(b.address, 'ঠিকানা', 2, 200);
-  return { name, email, district: b.district, address, hidden: b.hidden ? 1 : 0 };
+  const email = text(b.email, 'ইমেইল', 0, 120).toLowerCase();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, 'ইমেইলটি ঠিক নেই। যেমন: name@gmail.com');
+  const district = b.district || '';
+  if (district && !DISTRICTS.includes(district)) fail(400, 'তালিকা থেকে জেলা বেছে নিন।');
+  const address = text(b.address, 'ঠিকানা', 0, 200);
+  return { name, email, district, address, hidden: b.hidden ? 1 : 0 };
 }
 
 const readPhone = (raw) => normalizePhone(raw) ?? fail(400, 'ফোন নম্বরটি ঠিক নেই। যেমন: 01712345678');

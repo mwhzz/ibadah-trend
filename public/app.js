@@ -49,28 +49,21 @@ const others = () => state.ibadah.filter((i) => i.group !== 'salah');
 const sum = (items, f) => items.reduce((s, i) => s + f(i), 0);
 const stub = (value, label = 'পয়েন্ট') => `<span class="stub"><b>${value}</b><span>${label}</span></span>`;
 
-// counts না দিলে শুধু পয়েন্টের তালিকা, দিলে চাপার মতো টিকিট
 function tickets(counts) {
-  const live = !!counts;
   const five = salah();
-  const prayed = live ? five.filter((i) => counts[i.key]).length : 0;
+  const prayed = five.filter((i) => counts[i.key]).length;
   const total = sum(five, (i) => i.points);
   const waqts = five
-    .map((i) =>
-      live
-        ? `<button class="waqt" data-key="${i.key}" data-id="${i.key}" aria-pressed="${!!counts[i.key]}"><i></i>${i.name}</button>`
-        : `<div class="waqt"><i>${bn(i.points)}</i>${i.name}</div>`,
-    )
+    .map((i) => `<button class="waqt" data-key="${i.key}" data-id="${i.key}" aria-pressed="${!!counts[i.key]}"><i></i>${i.name}</button>`)
     .join('');
-  const wide = `<div class="ticket wide ${live && prayed === five.length ? 'on' : ''}">
+  const wide = `<div class="ticket wide ${prayed === five.length ? 'on' : ''}">
     <div class="body"><h3>পাঁচ ওয়াক্ত নামাজ</h3><div class="waqts">${waqts}</div></div>
-    ${live ? stub(bn(sum(five, (i) => (counts[i.key] ? i.points : 0))), `${bn(total)}-এর মধ্যে`) : stub(bn(total))}
+    ${stub(bn(sum(five, (i) => (counts[i.key] ? i.points : 0))), `${bn(total)}-এর মধ্যে`)}
   </div>`;
 
   const rest = others().map((i) => {
-    const n = live ? counts[i.key] || 0 : 0;
+    const n = counts[i.key] || 0;
     const head = `<span><span class="name">${i.name}</span><span class="note">${i.note ?? ''}</span></span>`;
-    if (!live) return `<div class="ticket"><div class="body">${head}</div>${stub(bn(i.points))}</div>`;
     if (i.max > 1)
       return `<div class="ticket ${n ? 'on' : ''}"><div class="body">${head}
         <span class="stepper">
@@ -103,9 +96,9 @@ function wireTabs(el, load) {
 }
 const PERIODS = [['week', 'এই সপ্তাহ'], ['month', 'এই মাস'], ['all', 'সব সময়']];
 
-function rankSection(tag) {
+function rankSection() {
   return `<section class="rank dusk" id="rank"><div class="rank-in">
-    <div class="intro"><${tag}>র‍্যাঙ্কিং</${tag}>
+    <div class="intro"><h1>র‍্যাঙ্কিং</h1>
       <p>ভালো কাজে একে অন্যকে এগিয়ে নেওয়ার জন্য। সপ্তাহের হিসাব শুরু হয় শনিবার।</p>
       <div class="filters">
         ${periodTabs()}
@@ -150,21 +143,13 @@ function home() {
   main.innerHTML = `
     <section class="hero">
       <h1 class="wordmark"><span>Better</span> ${lantern()}<span>One</span></h1>
-      <a class="btn" href="${state.user ? '#/today' : '#/join'}">${state.user ? 'আজকের হিসাব লিখুন' : 'কমিউনিটিতে যোগ দিন'}</a>
-      <p class="lead">প্রতিদিনের নামাজ, রোজা, দান আর সৎ কাজের হিসাব রাখুন। প্রতিটি আমলে পয়েন্ট জমবে, আর সেই পয়েন্টে সাজানো হবে সবার র‍্যাঙ্কিং।</p>
-    </section>
-    <section class="section" id="points">
-      <h2>কোন আমলে কত পয়েন্ট</h2>
-      <p class="sub">আমল আদায়ের পর নিজেই টিকিটে চাপ দেবেন। ভুলে গেলে গত সাত দিনের হিসাবও লেখা যায়।</p>
-      ${tickets()}
-      <p class="fine">পয়েন্ট শুধু উৎসাহের জন্য। আমলের আসল প্রতিদান আল্লাহর কাছে, কোনো সংখ্যায় তার মাপ হয় না।</p>
-    </section>
-    ${rankSection('h2')}`;
-  wireRank();
+      <p class="lead">প্রতিদিনের আমলের সহজ হিসাব।</p>
+      <a class="btn solid" href="${state.user ? '#/today' : '#/join'}">${state.user ? 'আজকের আমল লিখুন' : 'শুরু করুন'}</a>
+    </section>`;
 }
 
 const rankPage = () => {
-  main.innerHTML = rankSection('h1');
+  main.innerHTML = rankSection();
   wireRank();
 };
 
@@ -173,18 +158,17 @@ const field = (name, label, attrs = '', hint = '', cls = '') => `<div class="fie
   ${hint ? `<small id="h-${name}">${hint}</small>` : ''}</div>`;
 
 function profileFields(u) {
-  const v = (k) => `value="${esc(u?.[k] ?? '')}"`;
+  const v = (k) => `value="${esc(u[k])}"`;
   return `
     ${field('name', 'নাম', `${v('name')} required minlength="2" maxlength="60" autocomplete="name"`)}
-    ${u ? field('phone', 'ফোন নম্বর', `${v('phone')} readonly`, 'নম্বর দিয়ে লগইন হয়, তাই এটি বদলানো যায় না।')
-        : field('phone', 'ফোন নম্বর', 'type="tel" required autocomplete="tel" placeholder="01712345678"', 'এই নম্বর দিয়েই লগইন করবেন।')}
-    ${field('email', 'ইমেইল', `${v('email')} type="email" required maxlength="120" autocomplete="email"`)}
-    <div class="field"><label for="f-district">জেলা</label><select id="f-district" name="district" required>
-      <option value="">বেছে নিন</option>${state.districts.map((d) => `<option ${d === u?.district ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
-    ${field('address', 'ঠিকানা', `${v('address')} required minlength="2" maxlength="200" autocomplete="street-address" placeholder="এলাকা, থানা বা উপজেলা"`, '', 'full')}`;
+    ${field('phone', 'ফোন নম্বর', `${v('phone')} readonly`, 'নম্বর দিয়ে লগইন হয়, তাই এটি বদলানো যায় না।')}
+    ${field('email', 'ইমেইল (ঐচ্ছিক)', `${v('email')} type="email" maxlength="120" autocomplete="email"`)}
+    <div class="field"><label for="f-district">জেলা (ঐচ্ছিক)</label><select id="f-district" name="district">
+      <option value="">বেছে নিন</option>${state.districts.map((d) => `<option ${d === u.district ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
+    ${field('address', 'ঠিকানা (ঐচ্ছিক)', `${v('address')} maxlength="200" autocomplete="street-address" placeholder="এলাকা, থানা বা উপজেলা"`, '', 'full')}`;
 }
 const hideBox = (u) => `<label class="check full"><input type="checkbox" name="hidden" ${u?.hidden ? 'checked' : ''}>
-  <span>র‍্যাঙ্কিংয়ে আমার নাম গোপন রাখুন<small>না দিলে সবাই আপনার নাম ও জেলা দেখবে। ফোন, ইমেইল ও ঠিকানা কখনো দেখানো হয় না।</small></span></label>`;
+  <span>র‍্যাঙ্কিংয়ে আমার নাম গোপন রাখুন<small>না দিলে সবাই আপনার নাম দেখবে, জেলা দিলে সেটাও। ফোন নম্বর কখনো দেখানো হয় না।</small></span></label>`;
 
 function wireForm(form, submit) {
   form.addEventListener('submit', async (e) => {
@@ -211,13 +195,14 @@ const enter = ({ user }) => {
 };
 
 function join() {
-  main.innerHTML = `<div class="panel"><h1>কমিউনিটিতে যোগ দিন</h1>
-    <p class="sub">একবার তথ্য দিলেই হবে। এরপর থেকে শুধু ফোন নম্বর আর পাসওয়ার্ড।</p>
-    <form>${profileFields()}
-      ${field('password', 'পাসওয়ার্ড', 'type="password" required minlength="8" maxlength="200" autocomplete="new-password"', 'অন্তত ৮ অক্ষর।', 'full')}
+  main.innerHTML = `<div class="panel narrow"><h1>শুরু করুন</h1>
+    <form>
+      ${field('name', 'নাম', 'required minlength="2" maxlength="60" autocomplete="name"')}
+      ${field('phone', 'ফোন নম্বর', 'type="tel" required autocomplete="tel" placeholder="01712345678"')}
+      ${field('password', 'পাসওয়ার্ড', 'type="password" required minlength="8" maxlength="200" autocomplete="new-password"', 'অন্তত ৮ অক্ষর। পরে ফোন নম্বর আর এটি দিয়ে লগইন করবেন।')}
       ${hideBox()}
-      <p class="error full" role="alert"></p>
-      <button class="btn solid full" type="submit">যোগ দিন</button></form>
+      <p class="error" role="alert"></p>
+      <button class="btn solid" type="submit">যোগ দিন</button></form>
     <p class="swap">আগেই যোগ দিয়েছেন? <a href="#/login">লগইন করুন</a></p></div>`;
   wireForm($('form'), async (d) => enter(await api('POST', 'join', d)));
 }
@@ -293,6 +278,7 @@ function drawDay() {
       aria-label="${fmtDate(x.date, { weekday: 'long', day: 'numeric', month: 'long' })}, ${bn(x.points)} পয়েন্ট">
       ${x.date === d.today ? 'আজ' : fmtDate(x.date, { weekday: 'short' })}<b>${fmtDate(x.date, { day: 'numeric' })}</b></button>`)
     .join(''));
+  $('.hint').hidden = !!d.all;
   patch($('.sheet'), tickets(d.counts));
 }
 
@@ -336,7 +322,7 @@ function setCount(key, count) {
 function today() {
   main.innerHTML = `<div class="today"><aside class="side">${lantern()}
       <p class="score">০</p><p class="unit">আজকের পয়েন্ট</p><dl class="facts"></dl></aside>
-    <div><h1>আজকের আমল</h1><div class="days" role="group" aria-label="দিন বেছে নিন"></div><div class="sheet"></div></div></div>`;
+    <div><h1>আজকের আমল</h1><p class="hint" hidden>যে আমল আদায় করেছেন, সেটিতে চাপুন। পয়েন্ট নিজে থেকেই জমবে।</p><div class="days" role="group" aria-label="দিন বেছে নিন"></div><div class="sheet"></div></div></div>`;
   $('.side .lantern').style.setProperty('--lit', 0);
   const fail = (e) => toast(e.message);
   $('.today').addEventListener('click', (e) => {
@@ -491,9 +477,7 @@ function render(first) {
     ${hash === '#/' ? '' : link('#/', 'Better One', 'brand')}
     ${state.user ? link('#/today', 'আজ', hash === '#/' ? '' : 'push') + link('#/community', 'কমিউনিটি') + link('#/rank', 'র‍্যাঙ্কিং') + link('#/profile', 'প্রোফাইল', hash === '#/' ? 'push' : '')
       : link('#/rank', 'র‍্যাঙ্কিং', hash === '#/' ? '' : 'push') + link('#/login', 'লগইন', hash === '#/' ? 'push' : '') + (hash === '#/' ? link('#/join', 'যোগ দিন') : '')}</nav>`;
-  $('#foot').className = hash === '#/' ? 'dusk' : 'dusk slim';
-  $('#foot').innerHTML = `<p class="big" aria-hidden="true">Better One</p>
-    <div class="row"><span>Better One</span><span>দিনের হিসাব ঢাকার সময় অনুযায়ী</span></div>`;
+  $('#foot').innerHTML = `<div class="row"><span>Better One</span><span>দিনের হিসাব ঢাকার সময় অনুযায়ী</span></div>`;
   page();
   if (first !== true) {
     scrollTo({ top: 0, behavior: 'instant' });
