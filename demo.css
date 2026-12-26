@@ -1,3 +1,4 @@
-#demo { padding: .4rem 1rem .25rem; text-align: center; font-size: 1rem; line-height: 1.5; background: #dcc58b; color: #212529; }
-#demo button { padding: 0 .3rem; text-decoration: underline; text-underline-offset: .2em; }
-#nav a[href='#/profile'], .rank select, .hub section:has(.groups) { display: none; }
+#demo { padding: .4rem 1rem .2rem; text-align: center; font-size: 1rem; background: #1b4566; color: #fff; }
+#demo button { background: none; min-height: 0; padding: 0 .3rem; text-decoration: underline; text-underline-offset: .2em; }
+#nav a[href='#/profile'], .per select, .own-groups { display: none; }
+#demo button { box-shadow: none !important; }
