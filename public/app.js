@@ -97,7 +97,7 @@ function wireTabs(el, load) {
 const PERIODS = [['week', 'এই সপ্তাহ'], ['month', 'এই মাস'], ['all', 'সব সময়']];
 
 function rankSection() {
-  return `<section class="rank dusk" id="rank"><div class="rank-in">
+  return `<section class="rank" id="rank"><div class="rank-in">
     <div class="intro"><h1>র‍্যাঙ্কিং</h1>
       <p>ভালো কাজে একে অন্যকে এগিয়ে নেওয়ার জন্য। সপ্তাহের হিসাব শুরু হয় শনিবার।</p>
       <div class="filters">
@@ -109,20 +109,36 @@ function rankSection() {
     </div><div class="list" aria-live="polite"></div></div></section>`;
 }
 
+// সেরা তিনজনের ফানুস; প্রথমজনের তুলনায় পয়েন্ট যত, আলো তত
+const podium = (rows) => `<ol class="podium">${Array.from({ length: 3 }, (_, i) => {
+  const r = rows[i];
+  const lit = r && rows[0].points ? Math.max(0.35, r.points / rows[0].points) : 0;
+  return `<li class="${r ? '' : 'free'} ${r?.me ? 'me' : ''}" style="--lit:${lit}">${lantern()}
+    <span class="place">${bn(r?.place ?? i + 1)}</span>
+    <span class="who">${r ? `${r.name ? esc(r.name) : 'নাম প্রকাশে অনিচ্ছুক'}${r.me ? ' (আপনি)' : ''}` : 'এখনো খালি'}</span>
+    ${r?.district ? `<small>${esc(r.district)}</small>` : ''}
+    ${r ? `<span class="pts">${bn(r.points)}<small>পয়েন্ট</small></span>` : ''}</li>`;
+}).join('')}</ol>`;
+
 let rankCall = 0;
+const rankSeen = new Map(); // আগে দেখা তালিকা সাথে সাথে আসে, নতুনটা পেছনে লোড হয়
 async function loadRank() {
   const call = ++rankCall;
   const box = $('#rank .list');
+  const path = `rank?period=${state.period}&district=${encodeURIComponent(state.district)}`;
+  const seenKey = `${state.user?.phone ?? ''}|${path}`;
+  const draw = (rows) => {
+    const rest = rows.slice(3).map((r, i) => boardRow(r, i === 47 ? 'gap' : '')).join('');
+    box.innerHTML = podium(rows) + (rest && `<ol class="board">${rest}</ol>`)
+      + (rows.length ? '' : '<p class="none">এখনো কোনো পয়েন্ট জমা হয়নি। আপনার একটি আমল দিয়েই প্রথম ফানুসটি জ্বলুক।</p>');
+  };
+  const seen = rankSeen.get(seenKey);
+  if (seen) draw(seen);
   try {
-    const { rows } = await api('GET', `rank?period=${state.period}&district=${encodeURIComponent(state.district)}`);
+    const { rows } = await api('GET', path);
+    rankSeen.set(seenKey, rows);
     if (call !== rankCall || !box) return;
-    if (!rows.length) {
-      box.innerHTML = `<div class="board empty">এখানে এখনো কোনো পয়েন্ট জমা হয়নি। আপনার একটি আমল দিয়েই শুরু হোক।</div>`;
-      return;
-    }
-    box.innerHTML = `<ol class="board">${rows
-      .map((r, i) => boardRow(r, i === 50 ? 'gap' : ''))
-      .join('')}</ol>`;
+    if (JSON.stringify(rows) !== JSON.stringify(seen)) draw(rows);
   } catch (e) {
     if (call === rankCall && box) box.innerHTML = `<div class="board empty">${esc(e.message)}</div>`;
   }
@@ -292,6 +308,26 @@ async function openDay(date = '') {
   drawDay();
 }
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// চাপ দেওয়া জায়গা থেকে "+৫" ভেসে ওঠে, পয়েন্টের সংখ্যাটা লাফ দেয়
+function cheer(button, points) {
+  if (calm.matches) return;
+  $('.score').animate([{ scale: 1 }, { scale: 1.25 }, { scale: 1 }], { duration: 450, easing: 'cubic-bezier(.3, 1.6, .5, 1)' });
+  if (points <= 0) return;
+  const r = button.getBoundingClientRect();
+  const el = document.createElement('span');
+  el.className = 'plus';
+  el.ariaHidden = 'true';
+  el.textContent = `+${bn(points)}`;
+  el.style.left = `${r.left + r.width / 2}px`;
+  el.style.top = `${r.top + Math.min(r.height / 2, 60)}px`;
+  document.body.append(el);
+  el.animate(
+    [{ opacity: 0, transform: 'translate(-50%, 0) scale(.6)' }, { opacity: 1, transform: 'translate(-50%, -2.5rem) scale(1.1)', offset: 0.35 }, { opacity: 0, transform: 'translate(-50%, -6rem)' }],
+    { duration: 1000, easing: 'ease-out' },
+  ).finished.finally(() => el.remove());
+}
+
 // ক্লিকগুলো একটার পর একটা সার্ভারে যায়; স্ক্রিন সাথে সাথে বদলায়
 let queue = Promise.resolve();
 let pending = 0;
@@ -334,7 +370,9 @@ function today() {
     const { key, step } = b.dataset;
     if (!key) return;
     const now = state.day.counts[key] || 0;
-    setCount(key, step ? now + Number(step) : now ? 0 : 1);
+    const next = step ? now + Number(step) : now ? 0 : 1;
+    setCount(key, next);
+    cheer(b, (next - now) * state.ibadah.find((i) => i.key === key).points);
   });
   openDay().catch(fail);
 }
@@ -401,7 +439,7 @@ async function community() {
 }
 
 async function group(id) {
-  main.innerHTML = `<section class="rank dusk" id="group"><div class="rank-in">
+  main.innerHTML = `<section class="rank" id="group"><div class="rank-in">
     <div class="intro"><a href="#/community">সব গ্রুপ</a><h1></h1><div class="more"></div><div class="filters">${periodTabs()}</div></div>
     <div class="list" aria-live="polite"></div></div></section>`;
   const el = $('#group');
@@ -473,6 +511,12 @@ function render(first) {
   const [page, title, need] = groupId ? [() => group(groupId), 'গ্রুপ', 'user'] : PAGES[hash];
   if (need === 'user' && !state.user) return location.replace('#/login');
   if (need === 'guest' && state.user) return location.replace('#/today');
+  const show = () => showPage(page, title, hash, first);
+  if (first === true || calm.matches || !document.startViewTransition) show();
+  else document.startViewTransition(show).ready.catch(() => {}); // দ্রুত পাতা বদলালে আগেরটা বাতিল হয়
+}
+
+function showPage(page, title, hash, first) {
   document.title = hash === '#/' ? title : `${title} | Better One`;
   const link = (to, label, cls = '') => `<a class="${cls}" href="${to}" ${to === hash ? 'aria-current="page"' : ''}>${label}</a>`;
   $('#nav').innerHTML = `<nav aria-label="প্রধান মেনু">

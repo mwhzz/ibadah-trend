@@ -93,6 +93,14 @@ test('নাম, ফোন আর পাসওয়ার্ড দিলেই
   assert.equal((await c('PUT', '/api/me', { name: 'সহজ', district: 'ঢাকা' })).data.user.district, 'ঢাকা');
 });
 
+test('ফাইল সংকুচিত হয়ে যায়, না বদলালে আবার যায় না', async () => {
+  const first = await fetch(`${base}/app.js`);
+  assert.equal(first.headers.get('content-encoding'), 'gzip');
+  assert.match(await first.text(), /lantern/);
+  const again = await fetch(`${base}/app.js`, { headers: { 'if-none-match': first.headers.get('etag') } });
+  assert.equal(again.status, 304);
+});
+
 test('লগইন, লগআউট ও অ্যাকাউন্ট মোছা', async () => {
   const c = client();
   await c('POST', '/api/join', person(4));

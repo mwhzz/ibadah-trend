@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { extname, join, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { openDb, hashPassword, checkPassword, normalizePhone } from './db.js';
 import { IBADAH, BACKFILL_DAYS, CHALLENGES } from './ibadah.js';
 import { DISTRICTS } from './districts.js';
@@ -14,6 +16,7 @@ const TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
 };
+const gzipAsync = promisify(gzip);
 const SESSION_DAYS = 60;
 const DAY = 86_400_000;
 const MAX_GROUPS = 10;
@@ -405,7 +408,7 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
     'GET /api/rank': (req, res, q) => rankFor(userOf(req), q.get('period') || 'week', q.get('district') || ''),
   };
 
-  async function serveStatic(path, res) {
+  async function serveStatic(path, req, res) {
     let name;
     try {
       name = path === '/' ? 'index.html' : decodeURIComponent(path);
@@ -416,8 +419,18 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
     if (!file.startsWith(PUBLIC + sep) || !TYPES[extname(file)]) fail(404, 'পাতাটি পাওয়া যায়নি।');
     const data = await readFile(file).catch(() => fail(404, 'পাতাটি পাওয়া যায়নি।'));
     res.setHeader('Content-Type', TYPES[extname(file)]);
+    // ফাইল না বদলালে ব্রাউজার আগেরটাই ব্যবহার করে
+    const etag = `W/"${createHash('sha256').update(data).digest('base64url').slice(0, 22)}"`;
     res.setHeader('Cache-Control', 'no-cache');
-    res.end(data);
+    res.setHeader('ETag', etag);
+    res.setHeader('Vary', 'Accept-Encoding');
+    if (req.headers['if-none-match'] === etag) {
+      res.statusCode = 304;
+      return void res.end();
+    }
+    if (!/\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) return void res.end(data);
+    res.setHeader('Content-Encoding', 'gzip');
+    res.end(await gzipAsync(data));
   }
 
   const server = createServer(async (req, res) => {
@@ -432,7 +445,7 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
       const handler = routes[`${req.method} ${url.pathname}`];
       if (!handler) {
         if (req.method !== 'GET' || url.pathname.startsWith('/api/')) fail(404, 'পাওয়া যায়নি।');
-        return await serveStatic(url.pathname, res);
+        return await serveStatic(url.pathname, req, res);
       }
       const data = await handler(req, res, url.searchParams);
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
