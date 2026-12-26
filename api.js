@@ -1,10 +1,10 @@
 // GitHub Pages ডেমোর জন্য server.js-এর ছোট বিকল্প। সব হিসাব এই ব্রাউজারেই থাকে, একজনই সদস্য।
-import { IBADAH, BACKFILL_DAYS, CHALLENGES } from './ibadah.js?v=6c1083e8a3';
-import { pointsFor } from './points.js?v=6c1083e8a3';
+import { IBADAH, BACKFILL_DAYS, CHALLENGES } from './ibadah.js?v=c05d60ce18';
+import { pointsFor } from './points.js?v=c05d60ce18';
 
 const DAY = 86_400_000;
 const KEY = 'better-one-demo';
-const USER = { name: 'ডেমো সদস্য', phone: '', email: '', district: '', address: '', hidden: false, admin: false };
+const USER = { name: 'ডেমো সদস্য', gender: '', phone: '', email: '', district: '', address: '', hidden: false, admin: false };
 const dhaka = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' });
 const addDays = (date, n) => new Date(Date.parse(date) + n * DAY).toISOString().slice(0, 10);
 const fail = (message) => {

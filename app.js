@@ -1,4 +1,4 @@
-import { mostFor, pointsFor } from './points.js?v=6c1083e8a3';
+import { mostFor, pointsFor } from './points.js?v=c05d60ce18';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const main = $('#main');
@@ -342,10 +342,14 @@ const field = (name, label, attrs = '', hint = '', cls = '') => `<div class="fie
   <label for="f-${name}">${label}</label><input id="f-${name}" name="${name}" ${attrs} ${hint ? `aria-describedby="h-${name}"` : ''}>
   ${hint ? `<small id="h-${name}">${hint}</small>` : ''}</div>`;
 
+// সবাইকে দেখানো হয় না, শুধু নিজের প্রোফাইলে থাকে
+const genderBox = (u) => `<fieldset class="pick"><legend>আপনি</legend>${[['male', 'পুরুষ'], ['female', 'নারী']].map(([v, l]) =>
+  `<label><input type="radio" name="gender" value="${v}" required ${u?.gender === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>`;
 function profileFields(u) {
   const v = (k) => `value="${esc(u[k])}"`;
   return `
     ${field('name', 'আপনার নাম', `${v('name')} required minlength="2" maxlength="60" autocomplete="name"`)}
+    ${genderBox(u)}
     <div class="pg">${field('phone', 'মোবাইল নম্বর', `${v('phone')} readonly`, 'এটি দিয়ে লগইন হয়, তাই বদলানো যায় না।')}
     ${field('email', 'ই-মেইল (ঐচ্ছিক)', `${v('email')} type="email" maxlength="120" autocomplete="email"`)}
     <div class="field"><label for="f-district">জেলা (ঐচ্ছিক)</label><select id="f-district" name="district">
@@ -385,6 +389,7 @@ function join() {
   main.innerHTML = page(`<h1>রেজিস্ট্রেশন করুন</h1>
     <form>
       ${field('name', 'আপনার নাম', 'required minlength="2" maxlength="60" autocomplete="name"')}
+      ${genderBox()}
       <div class="pg">${field('phone', 'মোবাইল নম্বর', 'type="tel" required autocomplete="tel" placeholder="01XXXXXXXXX"')}
       ${field('password', 'পাসওয়ার্ড', 'type="password" required minlength="8" maxlength="200" autocomplete="new-password"', 'অন্তত ৮ অক্ষর')}</div>
       ${hideBox()}
