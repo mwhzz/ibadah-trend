@@ -1,10 +1,10 @@
 // ঝুলন্ত ফানুস। আলোর জোর আসে CSS-এর --lit (০ থেকে ১) থেকে।
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
 
-const chain = range(32, (i) =>
+const chain = range(48, (i) =>
   i % 2
-    ? `<rect x="118.6" y="${i * 13 - 266}" width="2.8" height="17" rx="1.4"/>`
-    : `<ellipse cx="120" cy="${i * 13 - 258}" rx="4.6" ry="8.5" fill="none" stroke="url(#brass)" stroke-width="2.6"/>`,
+    ? `<rect x="118.6" y="${i * 13 - 474}" width="2.8" height="17" rx="1.4"/>`
+    : `<ellipse cx="120" cy="${i * 13 - 466}" rx="4.6" ry="8.5" fill="none" stroke="url(#brass)" stroke-width="2.6"/>`,
 );
 
 const star = (cx, cy, r) =>

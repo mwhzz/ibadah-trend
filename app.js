@@ -1,4 +1,4 @@
-import { lantern } from './lantern.js';
+import { lantern } from './lantern.js?v=119006ff1d';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const main = $('#main');

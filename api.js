@@ -1,5 +1,5 @@
 // GitHub Pages ডেমোর জন্য server.js-এর ছোট বিকল্প। সব হিসাব এই ব্রাউজারেই থাকে, একজনই সদস্য।
-import { IBADAH, BACKFILL_DAYS, CHALLENGES } from './ibadah.js';
+import { IBADAH, BACKFILL_DAYS, CHALLENGES } from './ibadah.js?v=119006ff1d';
 
 const DAY = 86_400_000;
 const KEY = 'better-one-demo';
