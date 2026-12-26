@@ -1,4 +1,5 @@
-import { lantern } from './lantern.js?v=119006ff1d';
+import { lantern } from './lantern.js?v=45d062c31a';
+import { pointsFor } from './points.js?v=45d062c31a';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const main = $('#main');
@@ -19,6 +20,7 @@ async function api(method, path, body) {
       method,
       headers: body && { 'Content-Type': 'application/json' },
       body: body && JSON.stringify(body),
+      keepalive: method === 'PUT', // পাতা বন্ধ করলেও শেষ হিসাবটা পৌঁছায়
     });
   } catch {
     throw new Error('ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।');
@@ -43,39 +45,51 @@ function toast(message) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 4000);
 }
 
-/* ---------- টিকিট ---------- */
-const salah = () => state.ibadah.filter((i) => i.group === 'salah');
-const others = () => state.ibadah.filter((i) => i.group !== 'salah');
+/* ---------- আমলের ঘর ---------- */
 const sum = (items, f) => items.reduce((s, i) => s + f(i), 0);
 const stub = (value, label = 'পয়েন্ট') => `<span class="stub"><b>${value}</b><span>${label}</span></span>`;
+const inGroup = (group) => state.ibadah.filter((i) => i.group === group);
 
-function tickets(counts) {
-  const five = salah();
-  const prayed = five.filter((i) => counts[i.key]).length;
-  const total = sum(five, (i) => i.points);
-  const waqts = five
-    .map((i) => `<button class="waqt" data-key="${i.key}" data-id="${i.key}" aria-pressed="${!!counts[i.key]}"><i></i>${i.name}</button>`)
-    .join('');
-  const wide = `<div class="ticket wide ${prayed === five.length ? 'on' : ''}">
-    <div class="body"><h3>পাঁচ ওয়াক্ত নামাজ</h3><div class="waqts">${waqts}</div></div>
-    ${stub(bn(sum(five, (i) => (counts[i.key] ? i.points : 0))), `${bn(total)}-এর মধ্যে`)}
-  </div>`;
+function salahBlock(counts) {
+  const five = inGroup('salah');
+  const together = five.filter((i) => counts[i.key] === 2).length;
+  return `<section class="block"><header><h2>নামাজ</h2><span>${bn(five.filter((i) => counts[i.key]).length)} ওয়াক্ত আদায়, ${bn(together)} জামাতে</span></header>
+    <div class="salah">${five.map((i) => `<div><span class="sky" data-sky="${i.key}"></span><span class="name">${i.name}</span>
+      <span class="pick" role="group" aria-label="${i.name}">${i.levels.map((l, n) => `<button data-key="${i.key}" data-set="${n + 1}" aria-pressed="${counts[i.key] === n + 1}">${l.name}</button>`).join('')}</span></div>`).join('')}</div></section>`;
+}
 
-  const rest = others().map((i) => {
+let zikrKey = 'subhanallah';
+function zikrBlock(counts) {
+  const list = inGroup('zikr');
+  const z = list.find((i) => i.key === zikrKey) ?? list[0];
+  const n = counts[z.key] || 0;
+  return `<section class="block"><header><h2>যিকির</h2><span>আজ মোট ${bn(sum(list, (i) => counts[i.key] || 0))} বার</span></header>
+    <div class="zikr"><div class="names" role="group" aria-label="কোন যিকির">${list.map((i) => {
+      const k = counts[i.key] || 0;
+      return `<button data-zikr="${i.key}" aria-pressed="${i === z}"><span>${i.name}</span><span class="${k >= i.goal ? 'full' : ''}">${k >= i.goal ? '✓ ' : ''}${bn(k)} / ${bn(i.goal)}</span></button>`;
+    }).join('')}</div>
+    <div class="count"><button class="tap" data-key="${z.key}" data-step="1" aria-label="${z.name}, একবার গুনুন"><span>${z.name}</span><b>${bn(n)}</b><span>${n >= z.goal ? 'লক্ষ্য পূর্ণ হয়েছে' : 'প্রতিবার পড়ে এখানে চাপুন'}</span></button>
+      <div class="meter"><i style="--p:${Math.min(1, n / z.goal)}"></i></div>
+      <div class="more"><button data-key="${z.key}" data-step="-1" ${n ? '' : 'disabled'}>একটি কমান</button><button data-key="${z.key}" data-step="10">+${bn(10)}</button><button data-key="${z.key}" data-step="${z.goal}">+${bn(z.goal)}</button></div></div></div></section>`;
+}
+
+function otherBlock(counts) {
+  const cards = state.ibadah.filter((i) => !i.group).map((i) => {
     const n = counts[i.key] || 0;
     const head = `<span><span class="name">${i.name}</span><span class="note">${i.note ?? ''}</span></span>`;
     if (i.max > 1)
       return `<div class="ticket ${n ? 'on' : ''}"><div class="body">${head}
         <span class="stepper">
-          <button data-key="${i.key}" data-step="-1" data-id="${i.key}-" aria-label="${i.name} একটি কমান" ${n ? '' : 'disabled'}>−</button>
+          <button data-key="${i.key}" data-step="-1" aria-label="${i.name} একটি কমান" ${n ? '' : 'disabled'}>−</button>
           <output>${bn(n)}</output>
-          <button data-key="${i.key}" data-step="1" data-id="${i.key}+" aria-label="${i.name} একটি বাড়ান" ${n < i.max ? '' : 'disabled'}>+</button>
+          <button data-key="${i.key}" data-step="1" aria-label="${i.name} একটি বাড়ান" ${n < i.max ? '' : 'disabled'}>+</button>
         </span></div>${stub(bn((n || 1) * i.points))}</div>`;
-    return `<button class="ticket ${n ? 'on' : ''}" data-key="${i.key}" data-id="${i.key}" aria-pressed="${!!n}">
+    return `<button class="ticket ${n ? 'on' : ''}" data-key="${i.key}" data-set="1" aria-pressed="${!!n}">
       <span class="body">${head}<span class="state">${n ? '✓ আদায় হয়েছে' : 'আদায় হলে চাপুন'}</span></span>${stub(bn(i.points))}</button>`;
   });
-  return `<div class="tickets">${wide}${rest.join('')}</div>`;
+  return `<section class="block"><header><h2>অন্যান্য আমল</h2></header><div class="tickets">${cards.join('')}</div></section>`;
 }
+const sheet = (counts) => salahBlock(counts) + zikrBlock(counts) + otherBlock(counts);
 
 /* ---------- র‍্যাঙ্কিং ---------- */
 const boardRow = (r, cls = '', tail = '') => `<li class="${r.place <= 3 && r.points ? 'top' : ''} ${r.me ? 'me' : ''} ${cls}">
@@ -98,8 +112,8 @@ const PERIODS = [['week', 'এই সপ্তাহ'], ['month', 'এই মা
 
 function rankSection() {
   return `<section class="rank" id="rank"><div class="rank-in">
-    <div class="intro"><h1>র‍্যাঙ্কিং</h1>
-      <p>ভালো কাজে একে অন্যকে এগিয়ে নেওয়ার জন্য। সপ্তাহের হিসাব শুরু হয় শনিবার।</p>
+    <div class="intro-text"><h1>র‍্যাঙ্কিং</h1>
+      <p class="sub">ভালো কাজে একে অন্যকে এগিয়ে নেওয়ার জন্য। সপ্তাহের হিসাব শুরু হয় শনিবার।</p>
       <div class="filters">
         ${periodTabs()}
         <select aria-label="জেলা"><option value="">সব জেলা</option>${state.districts
@@ -113,11 +127,9 @@ function rankSection() {
 const podium = (rows) => `<ol class="podium">${Array.from({ length: 3 }, (_, i) => {
   const r = rows[i];
   const lit = r && rows[0].points ? Math.max(0.35, r.points / rows[0].points) : 0;
-  return `<li class="${r ? '' : 'free'} ${r?.me ? 'me' : ''}" style="--lit:${lit}">${lantern()}
-    <span class="place">${bn(r?.place ?? i + 1)}</span>
+  return `<li class="${r ? '' : 'free'} ${r?.me ? 'me' : ''}" style="--lit:${lit}"><div class="hang">${lantern()}<span class="place">${bn(r?.place ?? i + 1)}</span></div>
     <span class="who">${r ? `${r.name ? esc(r.name) : 'নাম প্রকাশে অনিচ্ছুক'}${r.me ? ' (আপনি)' : ''}` : 'এখনো খালি'}</span>
-    ${r?.district ? `<small>${esc(r.district)}</small>` : ''}
-    ${r ? `<span class="pts">${bn(r.points)}<small>পয়েন্ট</small></span>` : ''}</li>`;
+    ${r ? `<span class="low"><span>${esc(r.district || '')}</span><span><b>${bn(r.points)}</b> পয়েন্ট</span></span>` : ''}</li>`;
 }).join('')}</ol>`;
 
 let rankCall = 0;
@@ -156,14 +168,11 @@ function wireRank() {
 
 /* ---------- পাতা ---------- */
 function home() {
-  main.innerHTML = `
-    <section class="hero">
-      <h1 class="wordmark"><span>Better</span> ${lantern()}<span>One</span></h1>
-      <div class="start">
-        <p class="lead">প্রতিদিনের আমলের সহজ হিসাব।</p>
-        <a class="btn solid" href="${state.user ? '#/today' : '#/join'}">${state.user ? 'আজকের আমল লিখুন' : 'শুরু করুন'}</a>
-      </div>
-    </section>`;
+  main.innerHTML = `<div class="home">
+    <div class="scene" role="img" aria-label="নদীর পাড়ে মসজিদ, পাশে নৌকা"></div>
+    <div class="intro"><h1>প্রতিদিনের আমলের সহজ হিসাব</h1>
+      <p>নামাজ, যিকির, রোজা আর সৎ কাজ। আদায় করে একটা চাপ দিন, হিসাব থেকে যাবে।</p>
+      <a class="btn solid" href="${state.user ? '#/today' : '#/join'}">${state.user ? 'আজকের আমল লিখুন' : 'শুরু করুন'}</a></div></div>`;
 }
 
 const rankPage = () => {
@@ -297,11 +306,13 @@ function drawDay() {
       ${x.date === d.today ? 'আজ' : fmtDate(x.date, { weekday: 'short' })}<b>${fmtDate(x.date, { day: 'numeric' })}</b></button>`)
     .join(''));
   $('.hint').hidden = !!d.all;
-  patch($('.sheet'), tickets(d.counts));
+  patch($('.sheet'), sheet(d.counts));
 }
 
 async function openDay(date = '') {
   const page = $('.today');
+  flush();
+  await queue;
   const day = await api('GET', `day?date=${date}`);
   if (page !== $('.today') || !page) return; // এর মধ্যে অন্য পাতায় চলে গেছে
   state.day = day;
@@ -309,57 +320,58 @@ async function openDay(date = '') {
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-// চাপ দেওয়া জায়গা থেকে "+৫" ভেসে ওঠে, পয়েন্টের সংখ্যাটা লাফ দেয়
-function cheer(button, points) {
-  if (calm.matches) return;
-  $('.score').animate([{ scale: 1 }, { scale: 1.25 }, { scale: 1 }], { duration: 450, easing: 'cubic-bezier(.3, 1.6, .5, 1)' });
-  if (points <= 0) return;
-  const r = button.getBoundingClientRect();
-  const el = document.createElement('span');
-  el.className = 'plus';
-  el.ariaHidden = 'true';
-  el.textContent = `+${bn(points)}`;
-  el.style.left = `${r.left + r.width / 2}px`;
-  el.style.top = `${r.top + Math.min(r.height / 2, 60)}px`;
-  document.body.append(el);
-  el.animate(
-    [{ opacity: 0, transform: 'translate(-50%, 0) scale(.6)' }, { opacity: 1, transform: 'translate(-50%, -2.5rem) scale(1.1)', offset: 0.35 }, { opacity: 0, transform: 'translate(-50%, -6rem)' }],
-    { duration: 1000, easing: 'ease-out' },
-  ).finished.finally(() => el.remove());
-}
-
-// ক্লিকগুলো একটার পর একটা সার্ভারে যায়; স্ক্রিন সাথে সাথে বদলায়
+// ক্লিকগুলো একটার পর একটা সার্ভারে যায়; স্ক্রিন সাথে সাথে বদলায়।
+// যিকির দ্রুত গোনা হয়, তাই একটু থামলে শেষ সংখ্যাটাই শুধু যায়।
 let queue = Promise.resolve();
 let pending = 0;
+const waiting = new Map(); // key -> { timer, send }
+function flush() {
+  for (const { timer, send } of [...waiting.values()]) {
+    clearTimeout(timer);
+    send();
+  }
+}
+addEventListener('pagehide', flush);
+addEventListener('hashchange', flush);
+
 function setCount(key, count) {
   const d = state.day;
   const item = state.ibadah.find((i) => i.key === key);
-  const diff = (count - (d.counts[key] || 0)) * item.points;
+  const diff = pointsFor(item, count) - pointsFor(item, d.counts[key] || 0);
   d.counts[key] = count;
   d.points += diff;
   d.days.find((x) => x.date === d.date).points += diff;
   drawDay();
-  pending++;
-  queue = queue.then(async () => {
-    let next;
-    let failed = false;
-    try {
-      next = await api('PUT', 'day', { date: d.date, key, count });
-    } catch (e) {
-      failed = true;
-      toast(e.message);
-    }
-    pending--;
-    if (pending || state.day !== d || !$('.today')) return;
-    if (failed) return openDay(d.date).catch(() => {});
-    state.day = next;
-    drawDay();
-  });
+  const old = waiting.get(key);
+  if (old) clearTimeout(old.timer);
+  else pending++;
+  const send = () => {
+    waiting.delete(key);
+    queue = queue.then(() => save(d, key, d.counts[key]));
+  };
+  if (item.goal) waiting.set(key, { send, timer: setTimeout(send, 600) });
+  else send();
+}
+
+async function save(d, key, count) {
+  let next;
+  let failed = false;
+  try {
+    next = await api('PUT', 'day', { date: d.date, key, count });
+  } catch (e) {
+    failed = true;
+    toast(e.message);
+  }
+  pending--;
+  if (pending || state.day !== d || !$('.today')) return;
+  if (failed) return void openDay(d.date).catch(() => {});
+  state.day = next;
+  drawDay();
 }
 
 function today() {
-  main.innerHTML = `<div class="today"><aside class="side dusk">${lantern()}
-      <p class="score">০</p><p class="unit">আজকের পয়েন্ট</p><dl class="facts"></dl></aside>
+  main.innerHTML = `<div class="today"><aside class="side"><div class="hang">${lantern()}</div>
+      <div class="sum"><p class="score">০</p><p class="unit">আজকের পয়েন্ট</p><dl class="facts"></dl></div></aside>
     <div><h1>আজকের আমল</h1><p class="hint" hidden>যে আমল আদায় করেছেন, সেটিতে চাপুন। পয়েন্ট নিজে থেকেই জমবে।</p><div class="days" role="group" aria-label="দিন বেছে নিন"></div><div class="sheet"></div></div></div>`;
   $('.side .lantern').style.setProperty('--lit', 0);
   const fail = (e) => toast(e.message);
@@ -367,12 +379,18 @@ function today() {
     const b = e.target.closest('button');
     if (!b || !state.day) return;
     if (b.dataset.date) return void openDay(b.dataset.date).catch(fail);
-    const { key, step } = b.dataset;
+    const { key, step, set, zikr } = b.dataset;
+    if (zikr) {
+      zikrKey = zikr;
+      return drawDay();
+    }
     if (!key) return;
+    const item = state.ibadah.find((i) => i.key === key);
     const now = state.day.counts[key] || 0;
-    const next = step ? now + Number(step) : now ? 0 : 1;
-    setCount(key, next);
-    cheer(b, (next - now) * state.ibadah.find((i) => i.key === key).points);
+    // একই বোতামে আবার চাপলে উঠে যায়
+    const next = step ? Math.min(item.max, Math.max(0, now + Number(step))) : now === Number(set) ? 0 : Number(set);
+    if (item.goal && now < item.goal && next >= item.goal) navigator.vibrate?.(80);
+    if (next !== now) setCount(key, next);
   });
   openDay().catch(fail);
 }
@@ -392,7 +410,7 @@ async function community() {
   const c = d.challenge;
   const left = Math.round((Date.parse(c.ends) - Date.parse(state.today())) / 864e5);
   hub.innerHTML = `
-    <section class="challenge dusk">
+    <section class="challenge">
       <div><p>এই সপ্তাহের চ্যালেঞ্জ, ${left > 0 ? `আর ${bn(left)} দিন বাকি` : 'আজই শেষ দিন'}</p><h2>${esc(c.title)}</h2></div>
       <div><div class="beads" role="img" aria-label="${bn(c.days)} দিনের মধ্যে ${bn(c.mine)} দিন হয়েছে">${Array.from(
         { length: c.days }, (_, i) => `<i class="${i < c.mine ? 'lit' : ''}">${bn(i + 1)}</i>`).join('')}</div>
@@ -440,7 +458,7 @@ async function community() {
 
 async function group(id) {
   main.innerHTML = `<section class="rank" id="group"><div class="rank-in">
-    <div class="intro"><a href="#/community">সব গ্রুপ</a><h1></h1><div class="more"></div><div class="filters">${periodTabs()}</div></div>
+    <div><a class="link" href="#/community">সব গ্রুপ</a><h1></h1><div class="more"></div><div class="filters">${periodTabs()}</div></div>
     <div class="list" aria-live="polite"></div></div></section>`;
   const el = $('#group');
   let call = 0;
@@ -518,11 +536,12 @@ function render(first) {
 
 function showPage(page, title, hash, first) {
   document.title = hash === '#/' ? title : `${title} | Better One`;
-  const link = (to, label, cls = '') => `<a class="${cls}" href="${to}" ${to === hash ? 'aria-current="page"' : ''}>${label}</a>`;
-  $('#nav').innerHTML = `<nav aria-label="প্রধান মেনু">
-    ${hash === '#/' ? '' : link('#/', 'Better One', 'brand')}
-    ${state.user ? link('#/today', 'আজ', hash === '#/' ? '' : 'push') + link('#/community', 'কমিউনিটি', hash === '#/' ? 'push' : '') + link('#/rank', 'র‍্যাঙ্কিং') + link('#/profile', 'প্রোফাইল')
-      : link('#/rank', 'র‍্যাঙ্কিং', hash === '#/' ? '' : 'push') + link('#/login', 'লগইন', hash === '#/' ? 'push' : '') + (hash === '#/' ? link('#/join', 'যোগ দিন') : '')}</nav>`;
+  const link = (to, label) => `<a href="${to}" ${to === hash ? 'aria-current="page"' : ''}>${label}</a>`;
+  $('#nav').innerHTML = `<div class="top"><a class="brand" href="#/"><img src="./icon.svg" alt="">Better One</a>
+      <time datetime="${state.today()}">${fmtDate(state.today(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</time></div>
+    <div class="strip"><nav aria-label="প্রধান মেনু">${state.user
+      ? link('#/today', 'আজ') + link('#/community', 'কমিউনিটি') + link('#/rank', 'র‍্যাঙ্কিং') + link('#/profile', 'প্রোফাইল')
+      : link('#/', 'হোম') + link('#/rank', 'র‍্যাঙ্কিং') + link('#/login', 'লগইন') + link('#/join', 'যোগ দিন')}</nav></div>`;
   $('#foot').innerHTML = `<div class="row"><span>Better One</span><span>দিনের হিসাব ঢাকার সময় অনুযায়ী</span></div>`;
   page();
   if (first !== true) {

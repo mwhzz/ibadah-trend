@@ -1,5 +1,6 @@
 // GitHub Pages ডেমোর জন্য server.js-এর ছোট বিকল্প। সব হিসাব এই ব্রাউজারেই থাকে, একজনই সদস্য।
-import { IBADAH, BACKFILL_DAYS, CHALLENGES } from './ibadah.js?v=119006ff1d';
+import { IBADAH, BACKFILL_DAYS, CHALLENGES } from './ibadah.js?v=45d062c31a';
+import { pointsFor } from './points.js?v=45d062c31a';
 
 const DAY = 86_400_000;
 const KEY = 'better-one-demo';
@@ -68,7 +69,7 @@ export function createDemo(storage) {
       if (count && item.yearly && Object.keys(logs).some((d) => d !== date && d.slice(0, 4) === date.slice(0, 4) && logs[d][key]))
         fail(`${item.name} এ বছর একবার যোগ করা হয়েছে।`);
       logs[date] ??= {};
-      if (count) logs[date][key] = { count, points: count * item.points };
+      if (count) logs[date][key] = { count, points: pointsFor(item, count) };
       else delete logs[date][key];
       try {
         storage.setItem(KEY, JSON.stringify(logs));
