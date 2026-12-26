@@ -143,9 +143,27 @@ function home() {
   main.innerHTML = `
     <section class="hero">
       <h1 class="wordmark"><span>Better</span> ${lantern()}<span>One</span></h1>
-      <p class="lead">প্রতিদিনের আমলের সহজ হিসাব।</p>
-      <a class="btn solid" href="${state.user ? '#/today' : '#/join'}">${state.user ? 'আজকের আমল লিখুন' : 'শুরু করুন'}</a>
+      <div class="start">
+        <div><p class="lead">প্রতিদিনের আমলের সহজ হিসাব।</p>
+          <a class="btn solid" href="${state.user ? '#/today' : '#/join'}">${state.user ? 'আজকের আমল লিখুন' : 'শুরু করুন'}</a></div>
+        <div class="mini"><header><h2>এই সপ্তাহের সেরা</h2><a href="#/rank">পুরো তালিকা</a></header><ol class="board"></ol></div>
+      </div>
     </section>`;
+  loadTop($('.mini .board'));
+}
+
+// সব সময় তিনটি সারি থাকে, তাই তথ্য আসার পর পাতা নড়ে না
+async function loadTop(box) {
+  const draw = (rows) => {
+    box.innerHTML = Array.from({ length: 3 }, (_, i) => rows[i] ? boardRow(rows[i])
+      : `<li class="free"><span class="place">${bn(i + 1)}</span><span class="who">এখনো খালি</span></li>`).join('');
+  };
+  draw([]);
+  try {
+    draw((await api('GET', 'rank?period=week')).rows);
+  } catch (e) {
+    box.innerHTML = `<li class="free">${esc(e.message)}</li>`;
+  }
 }
 
 const rankPage = () => {
