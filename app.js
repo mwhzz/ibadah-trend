@@ -320,7 +320,7 @@ function setCount(key, count) {
 }
 
 function today() {
-  main.innerHTML = `<div class="today"><aside class="side">${lantern()}
+  main.innerHTML = `<div class="today"><aside class="side dusk">${lantern()}
       <p class="score">০</p><p class="unit">আজকের পয়েন্ট</p><dl class="facts"></dl></aside>
     <div><h1>আজকের আমল</h1><p class="hint" hidden>যে আমল আদায় করেছেন, সেটিতে চাপুন। পয়েন্ট নিজে থেকেই জমবে।</p><div class="days" role="group" aria-label="দিন বেছে নিন"></div><div class="sheet"></div></div></div>`;
   $('.side .lantern').style.setProperty('--lit', 0);
@@ -475,7 +475,7 @@ function render(first) {
   const link = (to, label, cls = '') => `<a class="${cls}" href="${to}" ${to === hash ? 'aria-current="page"' : ''}>${label}</a>`;
   $('#nav').innerHTML = `<nav aria-label="প্রধান মেনু">
     ${hash === '#/' ? '' : link('#/', 'Better One', 'brand')}
-    ${state.user ? link('#/today', 'আজ', hash === '#/' ? '' : 'push') + link('#/community', 'কমিউনিটি') + link('#/rank', 'র‍্যাঙ্কিং') + link('#/profile', 'প্রোফাইল', hash === '#/' ? 'push' : '')
+    ${state.user ? link('#/today', 'আজ', hash === '#/' ? '' : 'push') + link('#/community', 'কমিউনিটি', hash === '#/' ? 'push' : '') + link('#/rank', 'র‍্যাঙ্কিং') + link('#/profile', 'প্রোফাইল')
       : link('#/rank', 'র‍্যাঙ্কিং', hash === '#/' ? '' : 'push') + link('#/login', 'লগইন', hash === '#/' ? 'push' : '') + (hash === '#/' ? link('#/join', 'যোগ দিন') : '')}</nav>`;
   $('#foot').innerHTML = `<div class="row"><span>Better One</span><span>দিনের হিসাব ঢাকার সময় অনুযায়ী</span></div>`;
   page();
