@@ -1,6 +1,6 @@
 // GitHub Pages ডেমোর জন্য server.js-এর ছোট বিকল্প। সব হিসাব এই ব্রাউজারেই থাকে, একজনই সদস্য।
-import { IBADAH, BACKFILL_DAYS, CHALLENGES } from './ibadah.js?v=273a882ebb';
-import { pointsFor } from './points.js?v=273a882ebb';
+import { IBADAH, BACKFILL_DAYS, CHALLENGES } from './ibadah.js?v=63627c0f0a';
+import { pointsFor } from './points.js?v=63627c0f0a';
 
 const DAY = 86_400_000;
 const KEY = 'better-one-demo';
@@ -56,7 +56,30 @@ export function createDemo(storage) {
     };
   }
 
+  const BANNERS = `${KEY}-banners`;
+  const banners = () => {
+    try {
+      return JSON.parse(storage.getItem(BANNERS)) ?? [];
+    } catch {
+      return [];
+    }
+  };
+  const keepBanners = (list) => {
+    try {
+      storage.setItem(BANNERS, JSON.stringify(list));
+    } catch {
+      fail('ব্রাউজারে আর জায়গা নেই। আগে একটি ব্যানার মুছুন।');
+    }
+    return { banners: list };
+  };
+
   const routes = {
+    'POST banners': (q, { image }) => {
+      const list = banners();
+      if (list.length >= 5) fail('সর্বোচ্চ ৫টি ব্যানার রাখা যায়। আগে একটি মুছুন।');
+      return keepBanners([...list, { id: Math.max(0, ...list.map((b) => b.id)) + 1, src: image }]);
+    },
+    'DELETE banners': (q, { id }) => keepBanners(banners().filter((b) => b.id !== id)),
     'GET day': (q) => dayState(q.get('date') || today()),
     'GET history': (q) => ({
       days: Object.fromEntries(Object.entries(read())
@@ -98,7 +121,8 @@ export function createDemo(storage) {
 
   return {
     user: USER,
-    clear: () => storage.removeItem(KEY),
+    banners,
+    clear: () => [KEY, BANNERS].forEach((k) => storage.removeItem(k)),
     handle(method, url, body) {
       const { pathname, searchParams } = new URL(url, 'http://demo');
       const route = routes[`${method} ${pathname.replace('/api/', '')}`] ?? fail('ডেমোতে এটি নেই।');
