@@ -101,6 +101,19 @@ test('ফাইল সংকুচিত হয়ে যায়, না ব�
   assert.equal(again.status, 304);
 });
 
+test('জামাতে বেশি পয়েন্ট, যিকিরে লক্ষ্য পূর্ণ হলে পয়েন্ট', async () => {
+  const c = client();
+  await c('POST', '/api/join', { name: 'জামাত', phone: '01912345678', password: 'secret-pass' });
+  const date = dhakaToday();
+  const put = async (key, count) => (await c('PUT', '/api/day', { date, key, count })).data.points;
+  assert.equal(await put('fajr', 1), 1);
+  assert.equal(await put('fajr', 2), 2);
+  assert.equal(await put('subhanallah', 32), 2);
+  assert.equal(await put('subhanallah', 33), 3);
+  assert.equal(await put('subhanallah', 500), 3);
+  assert.equal(await put('fajr', 0), 1);
+});
+
 test('লগইন, লগআউট ও অ্যাকাউন্ট মোছা', async () => {
   const c = client();
   await c('POST', '/api/join', person(4));

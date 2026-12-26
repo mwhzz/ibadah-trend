@@ -32,7 +32,7 @@ test('demo matches the server for one user', async (t) => {
   await real('POST', '/api/join', { name: 'Test', phone: '01712345678', email: 'a@b.co', district: 'ঢাকা', address: 'xx', password: 'password1' });
   const now = dhakaToday();
   const steps = [
-    [now, 'fajr', 1], [now, 'sotkaj', 5], [now, 'sotkaj', 6], [now, 'nope', 1], [addDays(now, -3), 'tahajjud', 1],
+    [now, 'fajr', 1], [now, 'fajr', 2], [now, 'fajr', 3], [now, 'durud', 99], [now, 'durud', 100], [now, 'sotkaj', 5], [now, 'sotkaj', 6], [now, 'nope', 1], [addDays(now, -3), 'tahajjud', 1],
     [addDays(now, -7), 'fajr', 1], [now, 'hajj', 1], [now, 'hajj', 0], [now, 'fajr', 0], [now, 'roja', 1],
     ...['fajr', 'zuhr', 'asr', 'maghrib', 'isha', 'dan', 'tahajjud'].map((k) => [now, k, 1]),
   ];

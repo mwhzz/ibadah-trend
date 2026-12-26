@@ -8,6 +8,7 @@ import { gzip } from 'node:zlib';
 import { openDb, hashPassword, checkPassword, normalizePhone } from './db.js';
 import { IBADAH, BACKFILL_DAYS, CHALLENGES } from './ibadah.js';
 import { DISTRICTS } from './districts.js';
+import { pointsFor } from './public/points.js';
 
 const PUBLIC = join(fileURLToPath(new URL('.', import.meta.url)), 'public');
 const TYPES = {
@@ -15,6 +16,7 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
 };
 const gzipAsync = promisify(gzip);
 const SESSION_DAYS = 60;
@@ -330,7 +332,7 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
       if (!Number.isInteger(count) || count < 0 || count > item.max) fail(400, 'সংখ্যাটি ঠিক নেই।');
       if (count && item.yearly && sql.inYear.get(user.id, key, date.slice(0, 4), date))
         fail(409, `${item.name} এ বছর একবার যোগ করা হয়েছে।`);
-      if (count) sql.setLog.run(user.id, date, key, count, count * item.points);
+      if (count) sql.setLog.run(user.id, date, key, count, pointsFor(item, count));
       else sql.dropLog.run(user.id, date, key);
       return dayState(user, date);
     },
@@ -438,7 +440,7 @@ export function createApp({ dbPath = ':memory:', trustProxy = false } = {}) {
     res.setHeader('Referrer-Policy', 'same-origin');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     );
     try {
       const url = new URL(req.url, 'http://localhost');

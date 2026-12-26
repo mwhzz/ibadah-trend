@@ -19,6 +19,8 @@ const swap = (from, to) => {
 swap('href="/icon.svg"', 'href="./icon.svg"');
 swap('<link rel="stylesheet" href="/style.css">', '<link rel="stylesheet" href="./style.css">\n  <link rel="stylesheet" href="./demo.css">');
 swap('<link rel="modulepreload" href="/lantern.js">', ['lantern', 'app', 'api', 'ibadah', 'districts'].map((f) => `<link rel="modulepreload" href="./${f}.js">`).join('\n  '));
+swap('<link rel="modulepreload" href="/points.js">', '<link rel="modulepreload" href="./points.js">');
+swap('href="/fonts/', 'href="./fonts/');
 swap('<header id="nav">', '<div id="demo">এটি ডেমো। আপনার হিসাব শুধু এই ব্রাউজারে থাকে, র‍্যাঙ্কিংয়েও শুধু আপনি আছেন। <button type="button">হিসাব মুছুন</button></div>\n  <header id="nav">');
 swap('<script type="module" src="/app.js"></script>', '<script type="module" src="./demo.js"></script>\n  <script type="module" src="./app.js"></script>');
 
