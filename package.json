@@ -8,6 +8,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "test": "node --test",
+    "build-demo": "node scripts/build-demo.js",
     "reset-password": "node scripts/reset-password.js",
     "make-admin": "node scripts/make-admin.js"
   }
